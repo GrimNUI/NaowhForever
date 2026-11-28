@@ -32,7 +32,7 @@ local dirty, pending, registered = true, false, false
 local events
 
 local function On()
-    return Market.On() and S.Get("bagWorth")
+    return Market.PanelsOn() and S.Get("bagWorth")
 end
 
 local function Read()
@@ -58,6 +58,7 @@ end
 local function RowEnter(row)
     row.hover:Show()
     GameTooltip:SetOwner(row, "ANCHOR_LEFT")
+    GameTooltip_SuppressAutomaticCompareItem(GameTooltip)
     GameTooltip:SetBagItem(row.entry.bag, row.entry.slot)
     if Market.Dock.AtAuction() then
         local c = T.accentSoft

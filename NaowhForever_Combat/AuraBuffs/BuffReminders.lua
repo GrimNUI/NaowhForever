@@ -18,6 +18,20 @@ local WEAPON_SLOTS = { 16, 17 }
 local IMBUE = Enum.ItemEnchantType.Imbue
 local TEMPORARY = Enum.ItemEnchantType.Temporary
 local FISHING_POLE = Enum.ItemWeaponSubclass.Fishingpole
+local WEAPON_KIND = {}
+for _, name in ipairs({ "Axe1H", "Axe2H", "Sword1H", "Sword2H", "Dagger", "Polearm" }) do
+    WEAPON_KIND[Enum.ItemWeaponSubclass[name]] = "sharp"
+end
+for _, name in ipairs({ "Mace1H", "Mace2H", "Staff", "Unarmed" }) do
+    WEAPON_KIND[Enum.ItemWeaponSubclass[name]] = "blunt"
+end
+local WEAPON_FITS = { sharp = {}, blunt = {} }
+for _, id in ipairs(D.WEAPON_ITEMS) do
+    local kind = D.WEAPON_ITEM_KIND[id]
+    for fit, items in pairs(WEAPON_FITS) do
+        if not kind or kind == fit then items[#items + 1] = id end
+    end
+end
 local REQUIRED_LEVEL = 5
 local ITEM_ICON = 10
 local ELITE = { elite = true, rareelite = true, worldboss = true }
@@ -30,6 +44,7 @@ local STORE_SLOP = 60
 local SKILL_LINE = 7
 local TEXT_HOURS = "%dh"
 local TEXT_MINUTES = "%dm"
+local TEXT_HOURS_MINUTES = "%dh %dm"
 local TEXT_READY = ns.L("%s is ready on %s.")
 local TEXT_READY_IN = ns.L("%s is ready on %s in %s.")
 local WHERE = {
@@ -59,8 +74,8 @@ end
 
 local PROFESSION_CASTS = {}
 for _, cooldown in ipairs(D.PROFESSION_COOLDOWNS) do
-    PROFESSION_CASTS[cooldown.spell] = true
-    for _, id in ipairs(cooldown.shares or {}) do PROFESSION_CASTS[id] = true end
+    PROFESSION_CASTS[cooldown.spell] = cooldown
+    for _, id in ipairs(cooldown.shares or {}) do PROFESSION_CASTS[id] = cooldown end
 end
 
 local CLASSIC_WEAPON_ICON = {}
@@ -529,6 +544,16 @@ local function CooldownRecords()
     return account.professionCooldowns
 end
 
+local function OpenRecipeCooldown(cooldown)
+    if not C_TradeSkillUI.IsTradeSkillReady() or C_TradeSkillUI.IsTradeSkillLinked()
+        or C_TradeSkillUI.IsTradeSkillGuild() or C_TradeSkillUI.IsNPCCrafting() then return nil end
+    local base = C_TradeSkillUI.GetBaseProfessionInfo()
+    if not (base and base.professionID == cooldown.skill) then return nil end
+    local info = C_TradeSkillUI.GetRecipeInfo(cooldown.spell)
+    if not (info and info.learned) then return nil end
+    return C_TradeSkillUI.GetRecipeCooldown(cooldown.spell) or 0
+end
+
 local function OwnCooldown(cooldown, saved)
     if cooldown.skill and not next(skillLines) then return nil end
     if cooldown.skill and not skillLines[cooldown.skill] then return false end
@@ -538,6 +563,11 @@ local function OwnCooldown(cooldown, saved)
     end
     local left = SpellCooldown(cooldown.spell)
     if left == nil then return nil end
+    if cooldown.hours then
+        local open = OpenRecipeCooldown(cooldown)
+        if open then return open end
+        if left == 0 and saved[cooldown.key] then left = math.max(saved[cooldown.key] - time(), 0) end
+    end
     if C_SpellBook.IsSpellKnown(cooldown.spell) or left > 0 or saved[cooldown.key] then return left end
     return false
 end
@@ -548,17 +578,22 @@ local function Countdown(left)
     return TEXT_MINUTES:format(math.ceil(left / SECONDS))
 end
 
+local function TipCountdown(left)
+    local rounded = math.ceil(left / SECONDS) * SECONDS
+    local hours, minutes = math.floor(rounded / HOUR), rounded % HOUR / SECONDS
+    if hours == 0 then return TEXT_MINUTES:format(minutes) end
+    if minutes == 0 then return TEXT_HOURS:format(hours) end
+    return TEXT_HOURS_MINUTES:format(hours, minutes)
+end
+
 local function CooldownName(cooldown)
     return cooldown.item and C_Item.GetItemNameByID(cooldown.item) or C_Spell.GetSpellName(cooldown.spell) or ""
 end
 
 local function CooldownEntry(list, cooldown, left, warn, who, key)
     if left > warn then return Wake(left - warn) end
-    if left > 0 then
-        local step = left >= HOUR and HOUR or SECONDS
-        Wake(left - (math.ceil(left / step) - 1) * step)
-    end
-    local tip = left > 0 and TEXT_READY_IN:format(CooldownName(cooldown), who, Countdown(left))
+    if left > 0 then Wake(left - (math.ceil(left / SECONDS) - 1) * SECONDS) end
+    local tip = left > 0 and TEXT_READY_IN:format(CooldownName(cooldown), who, TipCountdown(left))
         or TEXT_READY:format(CooldownName(cooldown), who)
     list[#list + 1] = { icon = cooldown.item and ItemIcon(cooldown.item) or C_Spell.GetSpellTexture(cooldown.spell),
         key = key, count = Countdown(left), tip = tip }
@@ -568,7 +603,8 @@ end
 local function SaveOwn(records, me)
     local now = time()
     local saved = records[me] or { ready = {} }
-    saved.name = UnitName("player")
+    local name, surname = UnitFullName("player")
+    saved.name = surname and surname ~= "" and name .. " " .. surname or name
     local any = false
     wipe(ownLeft)
     for _, cooldown in ipairs(D.PROFESSION_COOLDOWNS) do
@@ -645,13 +681,21 @@ local function MissingSlot(slots, warn, kind)
 end
 
 local function WeaponEnhancement(list)
-    local slot = MissingSlot(WEAPON_SLOTS, S.Get("consumablesMinutes") * SECONDS, TEMPORARY)
-    if not slot then return end
-    local item = FirstCarried(D.WEAPON_ITEMS)
-    if not item and Carried("weapon") then return end
-    local shown, used = Shown(D.WEAPON_ITEMS, LastIcon("weapon"), item)
-    list[#list + 1] = { icon = shown or D.WEAPON_ICONS[D.WEAPON_ICON_ITEM], items = D.WEAPON_ITEMS,
-        item = used, slot = slot, key = "weapon" }
+    local warn, onlyCarried = S.Get("consumablesMinutes") * SECONDS, Carried("weapon")
+    for _, slot in ipairs(WEAPON_SLOTS) do
+        if Armed(slot) and not SlotEnchanted(slot == 16 and 0 or 1, warn, TEMPORARY) then
+            local _, _, _, _, _, _, subclass = C_Item.GetItemInfoInstant(GetInventoryItemID("player", slot))
+            local kind = WEAPON_KIND[subclass]
+            local items = WEAPON_FITS[kind] or D.WEAPON_ITEMS
+            local item = FirstCarried(items)
+            if item or not onlyCarried then
+                local shown, used = Shown(items, LastIcon("weapon"), item)
+                local icon = D.WEAPON_ICONS[kind == "blunt" and D.WEAPON_ICON_BLUNT or D.WEAPON_ICON_ITEM]
+                list[#list + 1] = { icon = shown or icon, items = items, item = used, slot = slot, key = "weapon" }
+                return
+            end
+        end
+    end
 end
 
 local function TargetHas(spells)
@@ -901,7 +945,15 @@ end
 
 function Reminders.NoteProfessionCast(spellID)
     if not S.Get("professionCooldowns") then return false end
-    return PROFESSION_CASTS[spellID] == true
+    local cooldown = PROFESSION_CASTS[spellID]
+    if not cooldown then return false end
+    if cooldown.hours then
+        local records = CooldownRecords()
+        local me = ns.CharKey(records)
+        records[me] = records[me] or { ready = {} }
+        records[me].ready[cooldown.key] = time() + cooldown.hours * HOUR
+    end
+    return true
 end
 
 function Reminders.BagBusy()

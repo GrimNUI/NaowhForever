@@ -142,6 +142,8 @@ NaowhForever_QoL/
     LootFeed.lua        the Loot Feed, gold per hour and quick loot (ns.ResetLootFeedSession, ns.LootFeed)
     LootFeedSettings.lua the Loot Feed's settings card and the live preview it edits
     LootRolls.lua       Loot Rolls: the group's choices, rolls and winner for each drop, in a small window
+    RollBars.lua        Roll Bars: Blizzard's Need / Greed / Pass popups restyled, with roll counts, who rolled and a BiS glow (ns.RollBars)
+    RollBarsSettings.lua the Roll Bars settings card and the preview it edits
     Restock.lua         the Restock Reminder, Auto Repair and Auto Sell Junk
     GearReminders.lua   Gear Reminders: an icon while you wear Cloak of Hermitic Bliss in Wailing Caverns or a fishing pole, and the Argent Dawn Commission swap
     FishingData.lua     the Fishing spells by rank and the lures by the skill they add (ns.FishingData)
@@ -818,15 +820,18 @@ NaowhForever_QoL/
   is skipped, and a row or tooltip whose zone or size is secret shows none.
 - Group Finder Roles never writes the Group Finder's results or calls its refresh: its list, totals,
   selection and right-click menu stay Blizzard's own, untainted. It hooks
-  `LFGBrowseSearchEntry_Update` (after `Blizzard_GroupFinder_VanillaStyle` loads) and fades a row
-  that does not match to alpha 0 with its mouse off, so a hidden row keeps its place and the list
-  can show gaps; Blizzard's sort puts solo players by tank, healer, then damage and groups with
-  room for your own roles first, so matches mostly sit together at the top. A pick change repaints
+  `LFGBrowseSearchEntry_Update` (after `Blizzard_GroupFinder_VanillaStyle` loads) and hides a row
+  that does not match, so a hidden row keeps its place and the list can show gaps. It hides rather
+  than fades because the Group Finder module's row hook sets the same rows' alpha on every redraw
+  for its own dimming, which brought faded rows back. A row Blizzard hid itself because its result
+  is gone is never shown again when the picks change. Blizzard's sort puts solo players by tank,
+  healer, then damage and groups with room for your own roles first, so matches mostly sit
+  together at the top. A pick change repaints
   the rows on screen. A solo lister's roles are the `lfgRoles` they signed up with; a group has
   only each member's assigned role, which says nothing about who you can invite, so the player
   buttons match solo listers only. The Groups need buttons read `GetSearchResultMemberCounts`'
   `*_REMAINING` counts, the open spots Blizzard's own sort uses, and match groups only. Your own
-  listing always stays. When every listing is faded, a line where the game's "No results" sits
+  listing always stays. When every listing is hidden, a line where the game's "No results" sits
   says the picks did it. The search results are secret in chat messaging lockdown
   (`SecretInChatMessagingLockdown`), so while `C_ChatInfo.InChatMessagingLockdown()` is true
   nothing is filtered.
@@ -914,14 +919,18 @@ NaowhForever_QoL/
   instead of the settings. It sets Flight Games to Buttons only, so the games stay one click away.
   The Aim Trainer hides it with its other header buttons while a round runs.
 - Flight times come from the route data at 30.4 yards a second (`FLIGHT_SPEED`), fitted to
-  measured Classic flight times. Frequent Flier, node 110300 of the Adventure Legacy tree (1188),
+  measured Classic flight times. Mount Hyjal's paths (`HYJAL_ROUTES`) fly at 50 (`HYJAL_SPEED`),
+  timed on Forever, and a flight whose first hop is one of them keeps that speed for every hop:
+  Summit of Eternity to Talrendis Point flew its Everlook leg at it too. Frequent Flier, node 110300 of the Adventure Legacy tree (1188),
   makes flight path mounts 20% faster; Legacy perks are bought per character, and a character
   without the tree has no config for it.
 - A route is its stops, start first, each with the seconds to reach it. The time learned on a
   route beats the route data, whose stops are stretched to fit it; once a hop is missing from the
   route data, the time is unknown from there on and the learned time stands in for the whole
   flight. A flight shorter than 10 seconds was cut short or never left, and one landed early did
-  not fly the route, so neither is learned.
+  not fly the route, so neither is learned. Nor is one under half the route data's time, and a
+  learned time that short is ignored for the route data's: a player had Ironforge to Southshore
+  saved as 22 seconds.
 - Learned times (`flightBaseTimes`) are saved without Frequent Flier, so characters with and
   without it share them. The older `flightTimes` had it mixed in and is dropped.
 - The flight master's map shows the same time the timer starts from: the learned time, else the
@@ -1807,6 +1816,16 @@ NaowhForever_QoL/
 - The drop's IDs, its link and every player's name and class are checked with `issecretvalue` first, as the Dungeon Journal reads the same history; a drop or a player the game keeps secret is left out.
 - Close hides the drops on screen for good, even while they are still rolled on; the next new drop brings the window back.
 - Each shown drop sets a timer for `KEEP_OPEN` when it first shows and another for `KEEP_SETTLED` when it settles; a timer that finds nothing old enough does nothing.
+
+### Roll Bars
+- It restyles Blizzard's own GroupLootFrame1-4 in place (hooks on `GroupLootFrame_SetupItemDisplay` and `GroupLootContainer_Update`) rather than drawing its own, so the roll buttons stay Blizzard's. `GroupLootContainer` is a managed bottom frame and is never moved: the frames are anchored to Roll Bars' own anchor instead, which sits on the container until the player moves it. Blizzard places the container only once it first shows a roll, so until then the anchor uses `DEFAULT_Y`.
+- Everything Roll Bars changes on a frame is put back when it is turned off: the regions it moves are snapshotted the first time it styles a frame.
+- The roll counts and who rolled come from the loot history (`LOOT_HISTORY_UPDATE_DROP`, `C_LootHistory.GetSortedInfoForDrop`), matched to a popup by its link the first time it shows, as picks made before it showed are already in the history. Every ID, link and name is checked with `issecretvalue` first.
+- Blizzard hides its popup as soon as you pick, or when the roll ends. With Show Winner on, a copy of it stays in the stack until the history names a winner, then shows "Won by" for Winner Time. A popup hidden only because the whole UI was (Alt+Z, a cinematic) is still shown, so it is left alone.
+- Forever has no global `GetDetailedItemLevelInfo`, only `C_Item.GetDetailedItemLevelInfo`.
+- On the bar, Item Name is a copy of the name on the bar's own layer, as the bar covers Blizzard's.
+- The BiS Flash plays once per roll (its `rollID`). Samples have none, so the preview and Test Rolls flash again on every repaint.
+- EllesmereUI's Blizzard Skin restyles the same popups a frame later, and the two looks mix. Its switch (Blizzard Skin > Loot Roll Popups) is the saved key `EllesmereUIDB.reskinLootRoll`, read when it loads, false being off. Turn Off EllesmereUI's Popup Skin writes false and keeps the value it had in `lootRollBarsEuiWas` to put back; either change needs a reload.
 
 ### XP Bar
 - Its colors: Naowh's blue for the fill, his logo's gold for quest XP, a darker blue for rested. A color the player picked wins; an unset one follows the theme, and the shipped one while the theme leaves the accent alone. `FILL_DARK` is how dark the fill's left end is against its color, `RESTED_DARK` how dark rested is against a theme's changed accent. A theme turns quest XP to its lighter accent, which reads apart from the fill, and the black border to its line color. Incomplete quests, unpicked, are the completed quests color faded over the background (`OPEN_ALPHA`), as its swatch shows it.

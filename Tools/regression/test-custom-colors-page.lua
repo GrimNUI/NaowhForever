@@ -12,6 +12,7 @@ local featuresSource = Read("Core/Features.lua")
 local rxpSource = Read("Core/Integrations/RestedXP/Themes.lua")
 local settingsSource = Read("Core/Integrations/RestedXP/WindowSettings.lua")
 local modelSource = Read("Core/Integrations/RestedXP/WindowModel.lua")
+local itemsSource = Read("Core/Integrations/RestedXP/WindowItems.lua")
 local windowSource = Read("Core/Integrations/RestedXP/Window.lua")
 local iconsSource = Read("Core/Integrations/RestedXP/Icons.lua")
 local source = Read("Core/Options/SettingsPage.lua")
@@ -48,7 +49,8 @@ local function RealCore(account, rxp, up)
     local frame = setmetatable({}, { __index = function() return function() end end })
     function frame:SetScript() end
     local env = { CreateFrame = function() return frame end,
-        C_AddOns = { DoesAddOnExist = function(name) return rxp == true and name == "RXPGuides" end },
+        C_AddOns = { DoesAddOnExist = function(name) return rxp == true and name == "RXPGuides" end,
+            IsAddOnLoaded = function(name) return rxp == true and name == "RXPGuides" end },
         NaowhForeverDB = { account = account, profiles = {}, charActive = {} } }
     env._G = env
     env.RXP = up
@@ -60,10 +62,12 @@ local function RealCore(account, rxp, up)
     local features = assert(loadstring(featuresSource, "Features"))
     setfenv(features, env)
     features()
+    env.NaowhForever.Print = function() end
     local module = assert(loadstring(rxpSource, "RXPThemes"))
     setfenv(module, env)
     module("NaowhForever")
     for _, part in ipairs({ { settingsSource, "RXPWindowSettings" }, { modelSource, "RXPWindowModel" },
+            { itemsSource, "RXPWindowItems" },
             { windowSource, "RXPWindow" } }) do
         local built = assert(loadstring(part[1], part[2]))
         setfenv(built, env)

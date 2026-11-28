@@ -670,14 +670,20 @@ function Q.ShowHidden()
     wipe(CharStore(HIDDEN_STORE))
 end
 
-function Q.Givers(mapID, grey, chainsOnly)
+function Q.HasGivers(mapID)
+    Prepare()
+    Index()
+    return byMap[SameMap(mapID)] ~= nil
+end
+
+function Q.Givers(mapID, grey, chainsOnly, noPvP)
     Prepare()
     Index()
     RecycleGivers()
     local hidden = CharStore(HIDDEN_STORE)
     local here = SameMap(mapID)
     for _, id in ipairs(byMap[here] or NONE) do
-        if not hidden[id] and Wanted(id, chainsOnly) then
+        if not hidden[id] and not (noPvP and Q.Battleground(id)) and Wanted(id, chainsOnly) then
             local trivial = Q.Trivial(id)
             local map, x, y = Q.Spot(id)
             if (grey or not trivial) and SameMap(map) == here then AddToGiver(id, trivial, x, y) end
