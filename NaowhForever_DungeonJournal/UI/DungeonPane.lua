@@ -27,7 +27,7 @@ local FLOOR_TOP = TAB_H + ROW_GAP
 local FLOOR_ROW = TAB_H + ROW_GAP
 local CIRCLE = ns.MEDIA .. "circle_mask.tga"
 local CIRCLE_WRAP = "CLAMPTOBLACKADDITIVE"
-local SKULL_LEVEL = "??"
+local INFO_LOW, INFO_HIGH = 1, 2
 local KILLED_ALPHA = 0.55
 local TEXT_LEVEL = ns.L("Level ")
 local NAMED_FLOORS, NUMBER_W, FLOOR_NAME_GAP = 3, 48, 10
@@ -74,8 +74,8 @@ local function FaceLevel(boss)
     local info = boss.npc and J.BossInfo[boss.npc]
     local text = info and Parts.BossLevel(info)
     if not text then return nil end
-    local high = info[2]
-    if text == SKULL_LEVEL or not high or high < 0 then return text, St.SKULL_LEVEL_RGB end
+    local low, high = info[INFO_LOW], info[INFO_HIGH]
+    if not high or low < 0 or high < 0 then return text, St.SKULL_LEVEL_RGB end
     return text, GetQuestDifficultyColor(high)
 end
 

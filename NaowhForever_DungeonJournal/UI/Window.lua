@@ -439,7 +439,6 @@ function ApplyMode()
     view.factionAside = Wide()
     view.searchTable = Wide()
     view.openBoss = paned and pane.Pick or J.View.OpenBossLoot
-    view.openHistory = nil
     if not paned then view.marked = nil end
     if pane.Built() then pane.SetShown(paned) end
     PlaceContent(S.Get("listHidden") and not Wide())
