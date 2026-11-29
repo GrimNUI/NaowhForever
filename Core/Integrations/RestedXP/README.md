@@ -16,6 +16,7 @@ Core/Integrations/RestedXP/
   Themes.lua     the themes, the settings behind the RESTEDXP card, and the hooks
   WindowSettings.lua  what the window can be changed in: its options, colors and theme
   WindowModel.lua     what RestedXP shows, read as plain data for the window to draw
+  WindowItems.lua     RestedXP's Active Items window: its buttons drag onto an action bar
   Window.lua     the Naowh guide window: its frames, drawing, clicks and the look of the two small windows
   Icons.lua      Naowh's step icons, put in RestedXP's icon table as it loads
   Waypoint.lua   optional current guide destination feed for the world pin, routed by Journeys when on
@@ -98,8 +99,16 @@ Core/Integrations/RestedXP/
   `SetStep`, `UpdateGuideWindow`, `UpdateActiveStepsFrame`, `UpdatePlayerActiveStepItem` and the
   rows' text. The first four are RestedXP building what it shows and the last is a counter ticking:
   only the first four make the redraw read RestedXP's steps and walk its windows again (`Rebuilt`).
-  The window needs RestedXP's V2 interface (`v2:IsEnabled()`, `v2:IsGuideWindowEnabled()` before
-  RestedXP 4.11.38): the active step rows and the guide's rows are built for it.
+  The window needs RestedXP's V2 interface (`v2:IsEnabled()`, which RestedXP 4.11.38 renamed from
+  `v2:IsGuideWindowEnabled()`, so the new name is asked first and the old one when there is no new one): the
+  active step rows and the guide's rows are built for it.
+- A player who turned the window on and has none is told why, in chat, once for each reason (`Tell`, from `Apply`, so
+  at login and when the switch is turned on): RestedXP's V2 interface is off (`ns.RXPWindowWhy`), or RestedXP has
+  none of the names we know for that switch, which is what a RestedXP update that renames it looks like. Until
+  4.11.38's rename it was silent: the window just did not show. Off is not said while Naowh is about to turn
+  that interface on at the next reload (`ns.RXPSetUpPending`), as that reload is the answer. Nothing is said unless
+  RestedXP is loaded (`C_AddOns.IsAddOnLoaded`): an installed RestedXP that is disabled has no interface to be off
+  or to have changed, and `DoesAddOnExist` is true for it.
 - The list under the active step is the guide's steps as `v2:BuildGuideStepsSnapshot` has them, which
   is what RestedXP's own v2 guide window lists: a step it hides is not listed, and a step done is, a
   little dimmer, so that a step can be gone back to. It starts at the first step after the active one
@@ -168,9 +177,10 @@ Core/Integrations/RestedXP/
   With the switch off RestedXP's own font (`RXP.font`) is given back. The
   window uses `ns.AddonFontPath`, which is read live, and not `ns.UIFontPath`, which keeps the first
   path it found.
-- The window is three files in load order, each one job: `WindowSettings.lua` (what can be changed, read
+- The window is four files in load order, each one job: `WindowSettings.lua` (what can be changed, read
   live by the others; it tells the window to draw again through `ns.RXPWindowRefresh`, which the window
-  defines), `WindowModel.lua` (reads RestedXP and returns tables; draws nothing) and `Window.lua` (frames).
+  defines), `WindowModel.lua` (reads RestedXP and returns tables; draws nothing), `WindowItems.lua` (the Active Items
+  window) and `Window.lua` (frames).
   What each reads of the others is a function on `ns`, never a file-level local. `Run`, which returns
   what a call into RestedXP returned and reports what raised, is shared through `ns.RXPSafe` with `Has`
   and `Dig`.
@@ -217,9 +227,12 @@ Core/Integrations/RestedXP/
   thing counted twice beside the guide's. The box's own opacity is a setting (`rxpWindowBoxOpacity`) and
   not a part of its color. The bars are in the Naowh Gradient to start (`GRADIENT`, which is `ns.MEDIA`'s,
   so a texture of SharedMedia is only needed when another is wanted).
-- RestedXP's logo (`Textures/rxp_logo-64`, the one its own window and quest log use) is drawn from
-  RestedXP's files in the top right corner of the current step's box (the first, when there are more),
-  untinted, at a fixed size (`LOGO_SIZE`). It is a texture of the
+- RestedXP's logo is the one its own V2 window has in its header, the active theme's (`v2:GetTheme().guideWindow.logo`:
+  the new icon `Textures/v2/rxp-icon-logo` for its default theme, its older `rxp_logo-64` for the themes made from
+  the old ones, as Naowh's are; the older one when RestedXP gives none), read again at each draw so that a theme
+  picked later has its own, and drawn from RestedXP's files with the smooth filter (`TRILINEAR`) it draws it with,
+  in the top right corner of the current step's box (the first, when there are more), untinted, at a fixed size
+  (`LOGO_SIZE`). It is a texture of the
   box, so it is above the box's background, and the rows start below it, or below the label when it is
   smaller. The window hides RestedXP's own and so would otherwise show nothing of it anywhere.
 - The rows after the first of a step are set in (`INDENT`, fixed), and narrower by as much, so a
@@ -263,6 +276,26 @@ Core/Integrations/RestedXP/
   that RestedXP sets again at each `UpdateTargetFrame`), and with a step icon style picked those are the
   gossip and combat glyphs (`RXPIconTexture`), put right after each update and given back when the window
   goes off; a portrait is never touched.
+- The buttons of RestedXP's Active Items window (the macros of a die step or cooking, spells, items) can be dragged
+  onto an action bar, which RestedXP lets only a bag item do, while Shift is held (`WindowItems.lua`, wired from `Draw`
+  and after each `UpdateItemFrame`, out of combat, and only while the window is on: those hooks cannot be taken off, so
+  each asks `ns.RXPWindowActive()` first). Shift because RestedXP's buttons run their macro, spell or item on the press
+  of a plain click (`type1`, `AnyDown`), and a pressed modifier is not matched by that unprefixed attribute, so the
+  press that starts the drag does not run it first. A spell, a toy, an item in a bag or one worn is picked up where it
+  is. A macro has no place to be picked up from, so a real one is made: one macro of the character's, named
+  `RXP Active Item`, written again with the button's text and picture each time one is dragged, so that the
+  character's 18 macros do not fill up and no macro of the player's is written over: only the character's macros are
+  looked in (those after the `MAX_ACCOUNT_MACROS` account ones), so an account macro of that name is left alone too.
+  It is one macro, so what an earlier drag left on a bar becomes the latest one's. Over 255 letters or with all 18 of
+  the character's macros made, it says so and picks nothing up; in a fight nothing is.
+  The buttons are on the widget of the window (`activeItemWindow`) since RestedXP 4.11.39, and were on its frame
+  (`activeItemFrame`) before; `Items` takes the widget where there is one.
+- The Active Items window, where RestedXP puts the macro, spell and item buttons of a step (the /sit macro of a die
+  step, cooking), is left to the player as the Active Targets window is: RestedXP keeps its place and it is moved by
+  hand, and the window only gives it its look (`SkinFrames`). A first version hung it from the window; a frame with
+  secure buttons anchored to another makes that one protected, and the game blocked the window's own `SetWidth` in a
+  fight (`ADDON_ACTION_BLOCKED`), and anchored by screen offsets instead it could not be moved by hand. Nothing of it
+  is anchored to the window now, and a test makes the game's rule to see that it stays so.
 - The icon at the start of a row has a fixed size of its own (`ICON_SIZE`, 18, over the text's 13): the
   icon's font string is faced at it, so RestedXP's own icons (`|T...:0|t`, as tall as the text they are in)
   grow with it, and the column and the row are as big. The text is dropped to the middle of an icon that
@@ -273,6 +306,10 @@ Core/Integrations/RestedXP/
   the next draw. The title has no bar at its side (the sub tasks keep theirs, which say open or done), and
   its icon is bigger by the bonus twice, as its text is bigger by it once; the column, the drop of the text
   and the row follow the icon's size of that row.
+- After a RestedXP update, `python Tools/build/rxp_contract.py` (the Forever client's RXPGuides folder, or the path
+  given) lists each function, frame and field this folder reaches into that RestedXP's Lua no longer has. A name
+  still written there is all it can say: the window's tests are for what it does. It asks for either name of the V2
+  switch, so it is a third one it reports.
 - RestedXP keeps its settings by profile, which is a character's own unless the player shares one, so a
   character it has not met has its defaults: the V2 interface off, which the window needs, and its own
   theme. Set Up New Characters (off to start, the first thing in the window's (V2) fold) sets a
@@ -344,6 +381,11 @@ Core/Integrations/RestedXP/
   until one is picked), the window is shown as that: "No guide selected" and a line, Pick a guide, which
   opens RestedXP's list of guides (`v2:ShowGuideSelectionMenu`, the one its welcome window opens on a right
   click, or its menu when it has none) with a plain click: there is nothing to skip, so it takes no shift.
+- A row of a link element (RestedXP's `.link`, such as a video guide) opens the link with a plain left click, as
+  RestedXP's own window does, through `comms.OpenLink` (its popup to copy the address from) or, before RestedXP had
+  that, `RXP.url` and its `RXP_Link` popup, and its tooltip is the address. Shift is still the skip, and a right
+  click the menu. The row has the address by `WindowModel` only when the element's tag is `link`, and the rows
+  are pooled, so each draw sets it again.
 - The title is the guide's group (`subgroup`, "Speedrun Guide 30-40") when RestedXP has one and no `title`,
   and the guide within it ("35-37 Northern Stranglethorn", `GetGuideName`) is then a muted line under it,
   as RestedXP's own windows show both. A name the same as the group, or none, leaves the title alone. The
@@ -370,6 +412,18 @@ Core/Integrations/RestedXP/
 - The style is the window's own setting (Step Icons, in the window's (V2) fold, beside its scale) and is
   only in force while the window is wished for (`RXPIconStyle` is RestedXP's own otherwise, the choice
   kept), so the table is left alone for a player who does not use the window.
+- Show Flight Timers (the window's (V2) fold, beside Step Icons) is RestedXP's own option, `showFlightTimers`, not a
+  Naowh one: it is read from and written to RestedXP's profile as its own settings panel does, and the bars it
+  draws while the player flies are shown or hidden at once (`ShowTimers`, `HideTimers`), so the two places are one
+  setting and nothing is kept by Naowh. The row is there only when RestedXP has the flight times it needs
+  (`RXP.FPDB`), as its panel hides the option without them. An unset value reads as on, RestedXP's default.
+- RestedXP's flight timer is turned off once for each character, at login, while the window is on, RestedXP has
+  its flight times and the Naowh Flight Timer is on with the QoL addon loaded (`RXPFlightTimersDefault`, kept by GUID
+  in `rxpFlightOff`, which the switch sets too): the Naowh Flight Timer (QoL, Travel)
+  draws the same bar and the same time on the flight map, so the two would show twice. Only the option is written,
+  and no bar is touched, as none can be running at login. What the player sets after, here or in RestedXP's own
+  settings, is theirs and is not written again. Nothing is written while the window is off: RestedXP's own window
+  stays as RestedXP has it, and so does a player's without the Naowh Flight Timer, so they keep one.
 - The two placeholders RestedXP shows on its target buttons until a unit has a portrait are not in
   `RXP.icons` either (file IDs, not escapes): the Naowh window takes them (see the Active Targets bullet) and
   `RXPIconTexture(glyph)` gives it a glyph's file in the style picked, or nothing without one.

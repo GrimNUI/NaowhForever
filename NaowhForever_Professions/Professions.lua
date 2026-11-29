@@ -5,7 +5,7 @@ local F = ns.FEATURES.professions
 
 local S = ns.UI.ModuleSettings("professions", {
     enabled = F.enabled,
-    skillThresholds = F.skillThresholds, skillUpChances = F.skillUpChances, sortSkillUps = false, sortProfit = false,
+    skillThresholds = F.skillThresholds, skillUpChances = F.skillUpChances, sortSkillUps = false, sortProfit = false, sortROI = false,
     skillUpPlan = F.skillUpPlan, skillUpPlanLater = false, skillUpPlanBest = false,
     learnedRecipeVendors = F.learnedRecipeVendors,
     recipeFinder = F.recipeFinder, rankAlert = F.rankAlert, bagReagents = F.bagReagents,
@@ -16,7 +16,8 @@ local S = ns.UI.ModuleSettings("professions", {
     craftTimerBgAlpha = 0.9,
     shoppingList = F.shoppingList, shoppingListDock = F.shoppingListDock,
     craftQueue = F.craftQueue,
-    shoppingVendor = F.shoppingVendor, makeReagents = F.makeReagents, reagentUses = F.reagentUses,
+    shoppingVendor = F.shoppingVendor, shoppingVendorAuto = F.shoppingVendorAuto,
+    makeReagents = F.makeReagents, reagentUses = F.reagentUses,
     trainFavorites = F.trainFavorites, searchFavoritesAH = F.searchFavoritesAH,
     manualPatternScan = F.manualPatternScan, favoriteVendorMarks = F.favoriteVendorMarks,
     gatherReminder = F.gatherReminder, gatherInInstances = false, gatherIconSize = 40, gatherFish = false,

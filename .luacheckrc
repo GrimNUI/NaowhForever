@@ -37,7 +37,7 @@ globals = {
 -- The game's API and constants the addon reads. A name missing here is flagged, which is
 -- how a misspelled global, or one Forever does not have, gets caught.
 read_globals = {
-    "C_Bank", "BankFrame",
+    "C_Bank", "BankFrame", "MERCHANT_HIGH_PRICE_COST",
     "C_PlayerInfo", "GetLocale", "Screenshot", "AbbreviateLargeNumbers", "AbbreviateNumbers",
     "SetOverrideBinding", "SetOverrideBindingClick", "ClearOverrideBindings",
     "CLASS_SORT_ORDER", "CreateAbbreviateConfig",
@@ -92,7 +92,10 @@ read_globals = {
     "GetFileIDFromPath", "GetFonts", "GetFramerate", "GetGameMessageInfo", "GetGuildInfo", "GetGuildRosterInfo",
     "GetInstanceInfo", "GetInventoryItemDurability", "GetInventoryItemID",
     "GetInventoryItemCooldown", "GetInventoryItemLink", "GetInventoryItemQuality", "GetInventoryItemTexture",
-    "GetLootRollItemLink", "GetLootSlotInfo", "GetLootSlotLink", "GetLootSlotType", "GetLootSourceInfo", "GetLootThreshold",
+    "GetLootRollItemInfo", "GetLootRollItemLink", "GroupLootContainer", "GroupLootFrameIconFrame_OnEnter", "ResetCursor",
+    "NEED", "GREED", "PASS",
+    "TRANSMOGRIFICATION", "HIGHLIGHT_FONT_COLOR", "RED_FONT_COLOR", "NumberFontNormal",
+    "GetLootSlotInfo", "GetLootSlotLink", "GetLootSlotType", "GetLootSourceInfo", "GetLootThreshold",
     "GetMacroBody", "GetMacroInfo", "GetMacroIndexByName", "GetMacroSpell", "GetMaxLevelForPlayerExpansion",
     "GetMerchantItemCostInfo", "GetMerchantItemCostItem", "GetMerchantItemID", "GetMerchantItemInfo",
     "GetMerchantItemLink",

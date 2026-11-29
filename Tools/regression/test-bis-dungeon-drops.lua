@@ -8,7 +8,7 @@ local RULES = { "Shared/Shared.lua", "Shared/Data/Replaced.lua", "Shared/Style.l
     "NaowhForever_BiS/BiS/Sources.lua" }
 local SEP = " \194\183 "
 
-local CLASS_IDS = { WARRIOR = 1, ROGUE = 4, MAGE = 8 }
+local CLASS_IDS = { WARRIOR = 1, ROGUE = 4, SHAMAN = 7, MAGE = 8 }
 
 local EQUIP = {
     [1] = "INVTYPE_HEAD", [2] = "INVTYPE_HEAD", [3] = "INVTYPE_HEAD", [4] = "INVTYPE_HEAD",
@@ -60,12 +60,13 @@ end
 -- With journal false, the Journal has not loaded.
 local function Fixture(class, level, sources, journal)
     local list = Dungeons()
-    local ns = { L = dofile("Tools/regression/locale_stub.lua").L, Upper = string.upper, Lower = string.lower, BiSData = { sources = sources or {}, specs = {} }, BiSLeveling = { specs = {}, sources = {} }, BiSCrafts = {}, BiSClassQuests = {}, BiSWorldDrops = {}, BiSQuestLevels = {}, BiSSpots = {}, BiSOtherSide = {}, QoLSettings = {},
+    local settings = { bisPvP = true }
+    local ns = { L = dofile("Tools/regression/locale_stub.lua").L, Upper = string.upper, Lower = string.lower, BiSData = { sources = sources or {}, specs = {} }, BiSLeveling = { specs = {}, sources = {} }, BiSCrafts = {}, BiSClassQuests = {}, BiSWorldDrops = {}, BiSQuestLevels = {}, BiSSpots = {}, BiSOtherSide = {}, QoLSettings = { Get = function(key) return settings[key] end },
         Journal = journal ~= false and { Items = FACTS, Dungeons = function() return list end } or nil }
     Load(RULES, Env(ns, class, level))
     ns.Shared.ItemFacts = FACTS
     local R = ns.BiS.Rankings
-    return { Usable = R.Usable, DungeonDrops = R.DungeonDrops, R = R, ns = ns }
+    return { Usable = R.Usable, DungeonDrops = R.DungeonDrops, R = R, ns = ns, settings = settings }
 end
 
 local count = 0
@@ -107,6 +108,8 @@ Case("weapons follow the class's weapon skills", function()
     assert(not Can("PALADIN", 9) and not Can("WARRIOR", 11) and not Can("HUNTER", 10))
     local usable = Fixture("ROGUE", 30).Usable
     assert(usable("ROGUE", { 2, 0, 25, 20, 3 }) and not usable("ROGUE", { 2, 1, 25, 20, 3 }), "rogues wield one-hand axes only")
+    assert(not usable("HUNTER", { 2, 16, 25, 20, 3 }) and usable("ROGUE", { 2, 16, 25, 20, 3 })
+        and usable("WARRIOR", { 2, 16, 25, 20, 3 }), "hunters get no thrown weapons, rogues and warriors do")
 end)
 
 local function List(t) return table.concat(t, ",") end
@@ -255,6 +258,33 @@ Case("a spec's ranking leaves out the other side's quest rewards", function()
     setfenv(m.R.OtherSideQuest, setmetatable({ UnitFactionGroup = function() return "Horde" end },
         { __index = getfenv(m.R.OtherSideQuest) }))
     assert(List(m.R.Candidates(1, spec)) == "1,3,13", List(m.R.Candidates(1, spec)))
+end)
+
+Case("a spec's ranking and pre-raid picks leave out quest rewards the class cannot take", function()
+    local m = Fixture("SHAMAN", 52, {}, false)
+    m.ns.BiSClassQuests = { [2] = { 4, 2, 52, 50, 3, "Druid Quest" .. SEP .. "Quest", 1024, 9053 },
+        [3] = { 4, 2, 52, 50, 3, "Shaman Quest" .. SEP .. "Quest", 64 + 1024, 500 } }
+    assert(List(m.R.Candidates(1, { slots = { [1] = { 1, 2, 3 } } })) == "1,3")
+    m.ns.BiSData.specs = { { key = "restoration-shaman", preRaid = { [1] = { 2, 3 } } } }
+    assert(m.R.PreRaid("restoration-shaman")[1] == 3)
+end)
+
+Case("PvP Gear off leaves PvP rank, PvP vendor, battleground and PvP faction gear out", function()
+    local m = Fixture("MAGE", 60, { [20] = "Rank 8" .. SEP .. "PvP Rank", [21] = "Horde PvP vendor" .. SEP .. "Vendor",
+        [22] = "Lady Palanseer" .. SEP .. "Alterac Valley", [15] = "The Defilers - Revered" .. SEP .. "Reputation",
+        [16] = "Kirin Tor - Honored" .. SEP .. "Reputation" })
+    m.ns.Journal.Factions = function(tab)
+        return { { name = tab, tab = tab, tiers = { { items = { tab == "pvp" and 15 or 16 } } } } }
+    end
+    for _, id in ipairs({ 20, 21, 22, 15 }) do assert(m.R.PvP(id), id) end
+    assert(not m.R.PvP(16) and not m.R.PvP(13), "another faction's or a dungeon's gear is not PvP gear")
+    local spec = { slots = { [1] = { 20, 21, 22, 13 } } }
+    m.ns.BiSData.specs = { { key = "frost-mage", preRaid = { [1] = { 20, 13 } } } }
+    assert(List(m.R.Candidates(1, spec)) == "20,21,22,13", "on by default, as before")
+    assert(m.R.PreRaid("frost-mage")[1] == 20)
+    m.settings.bisPvP = false
+    assert(List(m.R.Candidates(1, spec)) == "13", List(m.R.Candidates(1, spec)))
+    assert(m.R.PreRaid("frost-mage")[1] == 13)
 end)
 
 Case("a world drop the Journal places on a boss with no chance stays a world drop, and no dungeon drop", function()

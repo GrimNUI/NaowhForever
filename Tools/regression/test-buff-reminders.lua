@@ -68,6 +68,9 @@ local function Fixture(opts)
         cooldowns = {},                             -- itemID -> { start, duration }, or SECRET
         spellCooldowns = {},                        -- spellID -> { start, duration }
         professions = opts.professions or {},       -- skill line IDs of the professions you have
+        -- the open profession window: { profession = skill line, learned = { [recipe] = true },
+        -- cooldowns = { [recipe] = seconds left } }, or nil while closed
+        tradeSkill = nil,
         epoch = 100000,                             -- time()'s clock
     }
     local timers, frames = {}, {}
@@ -207,7 +210,8 @@ local function Fixture(opts)
             return color
         end }),
         LOCALIZED_CLASS_NAMES_MALE = setmetatable({}, { __index = function(_, class) return class:lower() end }),
-        Enum = { ItemClass = { Weapon = 2 }, ItemWeaponSubclass = { Fishingpole = 20 },
+        Enum = { ItemClass = { Weapon = 2 }, ItemWeaponSubclass = { Axe1H = 0, Axe2H = 1, Mace1H = 4, Mace2H = 5,
+                Polearm = 6, Sword1H = 7, Sword2H = 8, Staff = 10, Unarmed = 13, Dagger = 15, Fishingpole = 20 },
             ItemEnchantType = { Temporary = 2, Imbue = 3 } },
         GetTime = function() return state.now end,
         time = function() return state.epoch + math.floor(state.now - 1000) end,
@@ -227,6 +231,7 @@ local function Fixture(opts)
         UnitIsVisible = function() return true end,
         UnitIsUnit = function(a, b) return a == b end,
         UnitName = function(unit) return unit == "player" and "Tester" or unit end,
+        UnitFullName = function(unit) return unit == "player" and "Tester" or unit, unit == "player" and "Surname" or nil end,
         UnitExists = function(unit) return unit ~= "target" or state.target ~= nil end,
         UnitCanAttack = function() return true end,
         UnitClassification = function() return state.target end,
@@ -297,6 +302,19 @@ local function Fixture(opts)
             end,
         },
         C_SpellBook = { IsSpellKnown = function(id) return state.known[id] == true end },
+        C_TradeSkillUI = {
+            IsTradeSkillReady = function() return state.tradeSkill ~= nil end,
+            IsTradeSkillLinked = function() return false end,
+            IsTradeSkillGuild = function() return false end,
+            IsNPCCrafting = function() return false end,
+            GetBaseProfessionInfo = function()
+                return state.tradeSkill and { professionID = state.tradeSkill.profession }
+            end,
+            GetRecipeInfo = function(id)
+                return state.tradeSkill and { learned = state.tradeSkill.learned[id] == true }
+            end,
+            GetRecipeCooldown = function(id) return state.tradeSkill and state.tradeSkill.cooldowns[id] end,
+        },
         C_Timer = {
             NewTicker = function(delay, fn)
                 local ticker = { at = state.now + delay, fn = fn, interval = delay }
@@ -814,6 +832,26 @@ do
     t.Fire("UNIT_AURA", "player")
     t.Fire("BAG_UPDATE_DELAYED"); t.Advance(0.5)
     Check("Superior Defense (450 armor) up: Scroll of Protection IV (240) does not remind", t.Shown(), "")
+end
+
+-- A stronger Arcane Intellect or Divine Spirit blocks the same stat's elixir in game, so it does not remind.
+do
+    local WISDOM, GREATER_INTELLECT, SPIRIT_ELIXIR = 3383, 9179, 250348
+    local t = Fixture({ settings = { personalBuffs = false }, instance = "raid",
+        bags = { WISDOM }, auras = { player = { { 1461, 1700, 1800 } } } })
+    t.Login()
+    Check("Arcane Intellect (+15) up: Elixir of Wisdom (+6) does not remind", t.Shown(), "")
+    t.state.bags = { GREATER_INTELLECT }
+    t.Fire("BAG_UPDATE_DELAYED"); t.Advance(0.5)
+    Check("Elixir of Greater Intellect (+25) beats it and still reminds", t.Shown(), "item:" .. GREATER_INTELLECT)
+    t.state.auras.player = { { 23028, 1700, 1800 } }
+    t.Fire("UNIT_AURA", "player"); t.Advance(0.5)
+    Check("Arcane Brilliance (+31) up: Elixir of Greater Intellect does not remind", t.Shown(), "")
+    t.state.bags = { SPIRIT_ELIXIR }
+    t.state.auras.player = { { 27841, 1700, 1800 } }
+    t.Fire("UNIT_AURA", "player")
+    t.Fire("BAG_UPDATE_DELAYED"); t.Advance(0.5)
+    Check("Divine Spirit (+40) up: the +25 Spirit elixir does not remind", t.Shown(), "")
 end
 
 -- A carried scroll reminds one stat at a time, the class buff it does not stack with counts as
@@ -1933,6 +1971,44 @@ do
     Check("off hand weapon bare", t.Shown(), "spell:1248406 item:13510 item:13452 " .. ROUGH)
 end
 
+-- Sharpening stones are offered only for sharp weapons and weightstones only for blunt ones: a fist in
+-- the main hand no longer holds the reminder up with a sharpening stone it cannot take.
+do
+    local WEIGHT = ICONS .. "inv_stone_weightstone_01"
+    local t = Fixture({ instance = "raid", units = { player = "MAGE" }, bags = { 2862 },
+        weapons = { [16] = false, [17] = false }, subclasses = { [1016] = 13, [1017] = 7 },
+        settings = { weaponEnhancements = true, personalBuffs = false } })
+    t.Login()
+    local function Cell()
+        for _, f in ipairs(t.frames) do
+            if rawget(f, "items") and f.shown and f.weaponSlot then return f end
+        end
+    end
+    Check("fist and sword, a sharpening stone carried: it goes on the sword", Cell().attributes.macrotext1,
+        "/use item:2862\n/use 17")
+    t.state.stones[17] = 1800
+    t.Fire("UNIT_INVENTORY_CHANGED", "player")
+    t.Advance(0.5)
+    Check("sword stoned, nothing carried fits the fist", t.Shown(), "")
+    t.state.bags = { 2862, 3239 }
+    t.Fire("BAG_UPDATE_DELAYED")
+    t.Advance(0.5)
+    local cell = Cell()
+    Check("a weightstone carried goes on the fist", cell.attributes.macrotext1, "/use item:3239\n/use 16")
+    cell.scripts.OnEnter(cell)
+    local popup
+    for _, f in ipairs(t.frames) do if rawget(f, "owner") == cell then popup = f end end
+    local count = 0
+    for _, button in ipairs(popup.buttons) do if button.shown then count = count + 1 end end
+    Check("the fist's menu holds the weightstone only", popup.buttons[1].icon.texture .. " x" .. count, WEIGHT .. " x1")
+    t.state.bags = {}
+    t.Fire("BAG_UPDATE_DELAYED")
+    t.Advance(0.5)
+    t.Set("onlyIfCarried", false)
+    Check("none carried, switch off: a rough weightstone for the fist", t.Shown(),
+        "spell:1248406 item:13510 item:13452 " .. WEIGHT)
+end
+
 -- Icon: Last Used shows the flask, elixir or weapon item used last, and only listens while it is chosen.
 do
     local t = Fixture({ instance = "raid", units = { player = "MAGE" }, weapons = { [16] = false },
@@ -2570,6 +2646,8 @@ do
     t.Fire("BAG_UPDATE_DELAYED"); t.Advance(0.5)
     Check("professions not read yet: the record is kept", t.ns.AccountSettings().professionCooldowns["Tester-Realm"]
         and t.ns.AccountSettings().professionCooldowns["Tester-Realm"].ready.mooncloth ~= nil, true)
+    Check("the record names the character with their surname",
+        t.ns.AccountSettings().professionCooldowns["Tester-Realm"].name, "Tester Surname")
     t.state.professions = { TAILORING }
     t.Fire("BAG_UPDATE_DELAYED"); t.Advance(0.5)
     Check("and shows again once they read", t.Shown(), "spell:" .. MOONCLOTH)
@@ -2579,7 +2657,7 @@ do
     Check("and no record", t.ns.AccountSettings().professionCooldowns["Tester-Realm"], nil)
 
     t.ns.AccountSettings().professionCooldowns["Alt-Realm"] = { name = "Alt",
-        ready = { arcanite = t.env.time() + 2 * HOUR } }
+        ready = { arcanite = t.env.time() + 1.5 * HOUR } }
     t.Fire("BAG_UPDATE_DELAYED"); t.Advance(0.5)
     Check("another character's transmute, not ready yet", t.Shown(), "")
     t.Set("professionCooldownHours", 3)
@@ -2587,6 +2665,10 @@ do
     local tip
     for _, f in ipairs(t.frames) do if rawget(f, "tip") and f.shown then tip = f.tip end end
     Check("its tooltip names the character", tip and tip:find("Alt", 1, true) ~= nil, true)
+    Check("its tooltip gives hours and minutes", tip and tip:find("in 1h 30m", 1, true) ~= nil, true)
+    t.Advance(60)
+    for _, f in ipairs(t.frames) do if rawget(f, "tip") and f.shown then tip = f.tip end end
+    Check("and counts down by the minute", tip and tip:find("in 1h 29m", 1, true) ~= nil, true)
     t.Set("professionCooldownAlts", false)
     Check("Other Characters off", t.Shown(), "")
     t.Set("professionCooldownAlts", true)
@@ -2621,6 +2703,40 @@ do
     t.state.instance = "party"
     t.Fire("PLAYER_ENTERING_WORLD"); t.Advance(0.5)
     Check("not in a dungeon", t.Shown(), "")
+end
+
+-- A recipe's cooldown can read 0 from the spell API: the cast saves when it is ready, and the open profession
+-- window's recipe cooldown corrects it.
+do
+    local MOONCLOTH, TAILORING, HOUR = 18560, 197, 3600
+    local t = Fixture({ settings = { personalBuffs = false, elementalAttractor = false, professionCooldowns = true },
+        professions = { TAILORING }, known = { [MOONCLOTH] = true } })
+    t.Login()
+    Check("Mooncloth ready", t.Shown(), "spell:" .. MOONCLOTH)
+    local castAt = t.env.time()
+    t.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", MOONCLOTH); t.Advance(0.5)
+    Check("used while the spell cooldown reads 0: gone", t.Shown(), "")
+    t.Fire("BAG_UPDATE_DELAYED"); t.Advance(0.5)
+    Check("and stays gone on the next refresh", t.Shown(), "")
+    Check("saved as ready in 95 hours", t.ns.AccountSettings().professionCooldowns["Tester-Realm"].ready.mooncloth,
+        castAt + 95 * HOUR)
+    t.Advance(95 * HOUR)
+    Check("ready again when the saved time comes", t.Shown(), "spell:" .. MOONCLOTH)
+
+    t.state.tradeSkill = { profession = TAILORING, learned = { [MOONCLOTH] = true },
+        cooldowns = { [MOONCLOTH] = 10 * HOUR } }
+    t.Fire("TRADE_SKILL_LIST_UPDATE"); t.Advance(0.5)
+    Check("the open window's recipe cooldown hides it", t.Shown(), "")
+    t.state.tradeSkill = nil
+    t.Fire("BAG_UPDATE_DELAYED"); t.Advance(0.5)
+    Check("and keeps it hidden once closed", t.Shown(), "")
+    t.state.tradeSkill = { profession = TAILORING, learned = { [MOONCLOTH] = true }, cooldowns = {} }
+    t.Fire("TRADE_SKILL_LIST_UPDATE"); t.Advance(0.5)
+    Check("the window saying it is ready shows it", t.Shown(), "spell:" .. MOONCLOTH)
+    t.state.tradeSkill = { profession = 171, learned = {}, cooldowns = {} }
+    t.ns.AccountSettings().professionCooldowns["Tester-Realm"].ready.mooncloth = t.env.time() + HOUR
+    t.Fire("TRADE_SKILL_LIST_UPDATE"); t.Advance(0.5)
+    Check("another profession's window leaves the saved time alone", t.Shown(), "")
 end
 
 if failures > 0 then

@@ -10,6 +10,7 @@ local featuresSource = Read("Core/Features.lua")
 local themesSource = Read("Core/Integrations/RestedXP/Themes.lua")
 local settingsSource = Read("Core/Integrations/RestedXP/WindowSettings.lua")
 local modelSource = Read("Core/Integrations/RestedXP/WindowModel.lua")
+local itemsSource = Read("Core/Integrations/RestedXP/WindowItems.lua")
 local windowSource = Read("Core/Integrations/RestedXP/Window.lua")
 local iconsSource = Read("Core/Integrations/RestedXP/Icons.lua")
 
@@ -45,8 +46,15 @@ local function Object(everything)
     end
     function o:SetTextColor(r, g, b) self.color = { r, g, b } end
     function o:SetColorTexture(r, g, b, a) self.solid = { r, g, b, a } end
-    function o:SetTexture(path) self.texture = path end
+    function o:SetTexture(path, _, _, filter) self.texture, self.filter = path, filter end
     function o:RegisterForClicks(...) self.clicksFor = { ... } end
+    function o:GetTexture() return self.texture end
+    function o:RegisterForDrag(...) self.dragFor = { ... } end
+    function o:SetAttribute(key, value)
+        self.attrs = self.attrs or {}
+        self.attrs[key] = value
+    end
+    function o:GetAttribute(key) return self.attrs and self.attrs[key] end
     function o:RegisterEvent(event)
         self.events = self.events or {}
         self.events[event] = true
@@ -131,7 +139,10 @@ local function World(account, opts)
     w.reported = {}
     env.geterrorhandler = function() return function(e) w.reported[#w.reported + 1] = tostring(e) end end
     env.IsShiftKeyDown = function() return w.shift == true end
-    env.C_AddOns = { DoesAddOnExist = function(name) return opts.installed ~= false and name == "RXPGuides" end }
+    env.C_AddOns = {
+        DoesAddOnExist = function(name) return opts.installed ~= false and name == "RXPGuides" end,
+        IsAddOnLoaded = function(name) return opts.installed ~= false and not opts.disabled and name == "RXPGuides" end,
+    }
     env.C_Timer = { After = function(_, fn) w.timers[#w.timers + 1] = fn end }
     env.SetItemRef = function(link) w.links[#w.links + 1] = link end
     w.items = {}
@@ -182,6 +193,8 @@ local function World(account, opts)
     end
     ns.UI = { FontPath = function(name) return "Fonts\\" .. name .. ".ttf" end,
         TexturePath = function(name) return "Textures\\" .. name end }
+    w.printed = {}
+    ns.Print = function(msg) w.printed[#w.printed + 1] = msg end
     ns.Hairline = function() end
     ns.OnePixel = function() return 1 end
     ns.Shared = { Style = { FOREVER_FIELD_RGB = { r = 0, g = 0, b = 0 } }, Parts = {
@@ -198,11 +211,13 @@ local function World(account, opts)
         ForeverAtlas = function() return false end } }
     ns.AddonFontPath = function(classic) return classic and "Fonts\\Forever.ttf" or "Fonts\\Naowh.ttf" end
     for _, part in ipairs({ { themesSource, "Themes" }, { settingsSource, "WindowSettings" },
-            { modelSource, "WindowModel" }, { windowSource, "Window" } }) do
+            { modelSource, "WindowModel" }, { itemsSource, "WindowItems" },
+            { windowSource, "Window" } }) do
         local chunk = assert(loadstring(part[1], part[2]))
         setfenv(chunk, env)
         chunk("NaowhForever")
     end
+    if opts.setupPending then ns.RXPSetUpPending = function() return true end end
     local make = env.CreateFrame
     env.CreateFrame = function() return Object(w.everything) end
     local icons = assert(loadstring(iconsSource, "Icons"))
@@ -230,6 +245,14 @@ local function Rxp(w, opts)
     local buy = { text = "Buy", tag = "buy", frame = Row("Buy [Refreshing Spring Water] from her", "buy", "|Tbuy|t", false) }
     local vendor = { text = "Vendor Trash", tag = "vendor", frame = Row("Vendor Trash", "vendor", "|Tv|t", true) }
     local active = { active = true, index = 36, title = "Step 36", elements = { talk, buy, vendor } }
+    if opts.link then
+        w.video = { text = "Click here for a video guide", tag = "link", url = "https://youtu.be/abc",
+            frame = Row("Click here for a video guide", "link", "|Tlink|t", false) }
+        w.decoy = { text = "Not a link", tag = "target", url = "https://not.a/link",
+            frame = Row("Not a link", "target", "|Ttalk|t", false) }
+        w.odd = { text = "Odd link", tag = "link", url = true, frame = Row("Odd link", "link", "|Tlink|t", false) }
+        active.elements = { talk, buy, vendor, w.video, w.decoy, w.odd }
+    end
     local tipOnly = { active = true, index = 37, hidewindow = true, elements = { { text = "A tip" } } }
     local idle = { active = false, index = 38, elements = { { text = "Not active" } } }
     local rows = {}
@@ -250,9 +273,19 @@ local function Rxp(w, opts)
         v2 = { snapshots = 0 },
         SetStep = function() end,
     }
+    w.themeLogo = "Interface/AddOns/RXPGuides/Textures/v2/rxp-icon-logo"
+    if not opts.noTheme then
+        function rxp.v2:GetTheme()
+            if opts.themeRaises then error("theme") end
+            if opts.themeBare then return {} end
+            if opts.themeNoLogo then return { guideWindow = {} } end
+            return { guideWindow = { logo = opts.logo ~= nil and opts.logo or w.themeLogo } }
+        end
+    end
     function rxp.GetGuideProgress() return 36, "id" end
     function rxp.GetGuideName(guide) return guide.name end
-    rxp.v2[opts.oldV2 and "IsGuideWindowEnabled" or "IsEnabled"] = function() return opts.v2 ~= false end
+    local switch = opts.v2Switch or (opts.oldV2 and "IsGuideWindowEnabled" or "IsEnabled")
+    rxp.v2[switch] = function() return opts.v2 ~= false end
     function rxp.v2:BuildGuideStepsSnapshot()
         self.snapshots = self.snapshots + 1
         if opts.snapshotRaises then error("snapshot") end
@@ -265,7 +298,7 @@ local function Rxp(w, opts)
     end
     function rxp.v2:UpdateActiveStepsFrame() end
     function rxp.v2:UpdatePlayerActiveStepItem() end
-    env.RXP = rxp
+    env.RXP = not opts.disabled and rxp or nil
     -- RestedXP's two v2 windows, with children that take the mouse
     local guide = { frame = Object(w.everything) }
     local button = Object(w.everything)
@@ -421,6 +454,53 @@ do
     Check(f.title.text == "Fishing" and f.subtitle.shown == false, "a guide with a title of its own has one line")
 end
 
+-- a player who turned the window on and sees none is told why, once for each reason
+do
+    local w = Start({ rxpWindow = true }, { v2 = false })
+    Check(Window(w) == nil and #w.printed == 1 and w.printed[1]:find("V2 interface is off", 1, true),
+        "RestedXP's V2 interface off: the window is not there, and the player is told why")
+    w.ns.RXPWindowStart()
+    w.ns.SetRXPWindow(true)
+    Check(#w.printed == 1, "and told once")
+    w.rxp.v2.IsEnabled = nil
+    w.ns.RXPWindowStart()
+    Check(#w.printed == 2 and w.printed[2]:find("changed the interface", 1, true),
+        "the switch gone under every name we know: told that RestedXP changed, which is the other reason")
+    w.ns.RXPWindowStart()
+    Check(#w.printed == 2, "and that once too")
+    w.rxp.v2.IsEnabled = function() return true end
+    w.ns.RXPWindowStart()
+    Check(#w.printed == 2 and Window(w) ~= nil, "the interface on: the window is built and nothing more is said")
+
+    w = Start({ rxpWindow = true }, { v2Switch = "Unknown" })
+    Check(#w.printed == 1 and w.printed[1]:find("changed the interface", 1, true) and Window(w) == nil,
+        "a RestedXP with another name for it: told it changed")
+    w = Start({ rxpWindow = true })
+    Check(#w.printed == 0 and Window(w) ~= nil, "ready: nothing is said")
+    w = Start({}, { v2 = false })
+    Check(#w.printed == 0, "the window not turned on: nothing is said")
+    w = Start({ rxpWindow = true }, { v2 = false, installed = false })
+    Check(#w.printed == 0, "RestedXP not there: nothing is said")
+    w = Start({ rxpWindow = true }, { v2 = false, disabled = true })
+    Check(#w.printed == 0 and Window(w) == nil,
+        "RestedXP installed and disabled: nothing is said, it has no interface to be off or to have changed")
+    w = Start({ rxpWindow = true }, { disabled = true })
+    Check(#w.printed == 0, "disabled and RestedXP's global not there: nor is it said to have changed")
+
+    w = Start({ rxpWindow = true }, { v2 = false, setupPending = true })
+    Check(#w.printed == 0, "off while Naowh turns it on at the next reload: nothing, the reload says so")
+    w.ns.RXPSetUpPending = function() return false end
+    w.ns.RXPWindowStart()
+    Check(#w.printed == 1 and w.printed[1]:find("V2 interface is off", 1, true),
+        "and told when it is not coming after all")
+    w = Start({ rxpWindow = true }, { v2 = false, setupPending = true })
+    w.ns.RXPSetUpPending = function() return false end
+    w.ns.SetRXPWindow(false)
+    Check(#w.printed == 0, "turned off, it is not told that it cannot show")
+    w = Start({ rxpWindow = true }, { v2Switch = "Unknown", setupPending = true })
+    Check(#w.printed == 1, "a changed RestedXP is told whatever is pending")
+end
+
 -- every text of the window is in the Addon Font
 do
     local w = Start({ rxpWindow = true })
@@ -504,6 +584,47 @@ do
     Check(w.menus == 1, "a left click does not")
 end
 
+-- the logo is the one of RestedXP's active theme, as its own V2 window has it, drawn smooth as it draws it
+do
+    local function Logo(opts)
+        local w = Start({ rxpWindow = true }, opts)
+        local box
+        for _, o in ipairs(w.frames) do
+            if o.label and o.logo and Seen(o) then box = o end
+        end
+        return box.logo, w
+    end
+    local V2 = "Interface/AddOns/RXPGuides/Textures/v2/rxp-icon-logo"
+    local logo, w = Logo()
+    Check(logo.texture == V2 and logo.filter == "TRILINEAR", "the logo is the theme's, with its smooth filter")
+    -- a theme picked later has its own: the next draw, and the picture is not set again while it is the same
+    local sets, set = 0, logo.SetTexture
+    logo.SetTexture = function(self, ...)
+        sets = sets + 1
+        return set(self, ...)
+    end
+    w.themeLogo = "Interface/AddOns/RXPGuides/Textures/Hardcore/rxp_logo-64"
+    w.rxp.v2:UpdateGuideWindow()
+    Flush(w)
+    Check(logo.texture == w.themeLogo and sets == 1 and logo.filter == "TRILINEAR", "another theme: its logo at the next draw")
+    w.rxp.v2:UpdateGuideWindow()
+    Flush(w)
+    Check(sets == 1, "and it is not set again while it is the same")
+    -- what RestedXP does not give: its older logo
+    local function Older(opts, label)
+        local picture, world = Logo(opts)
+        Check(picture.texture:find("rxp_logo-64", 1, true) and picture.filter == "TRILINEAR", label)
+        return world
+    end
+    Older({ noTheme = true }, "a RestedXP that has no theme call: its older logo")
+    Older({ themeBare = true }, "a theme with no window part: the older")
+    Older({ themeNoLogo = true }, "a window part with no logo: the older")
+    Older({ logo = "" }, "a logo that is empty: the older")
+    Older({ logo = 5 }, "and one that is not text")
+    local raised = Older({ themeRaises = true }, "a theme that raises: the older logo")
+    Check(#raised.reported == 1 and raised.reported[1]:find("theme", 1, true), "and it is reported and not raised")
+end
+
 -- the size: the window scales as a whole and stays in the same place on the screen
 do
     local account = { rxpWindow = true, rxpWindowPos = { "TOPLEFT", "TOPLEFT", 300, -100 } }
@@ -527,6 +648,72 @@ do
         "with the window off the place that was kept follows the size")
     local sized = Start({ rxpWindow = true, rxpWindowScale = 125 })
     Check(Window(sized).scale == 1.25, "a saved size is the size it is built at")
+end
+
+-- a link of a step (a video guide) is opened by a click, as RestedXP's own window does
+do
+    local w = Start({ rxpWindow = true }, { link = true })
+    local rxp = w.rxp
+    local link, decoy, plain, odd
+    for _, o in ipairs(w.frames) do
+        if o.icon and o.text and o.bar and o.scripts.OnClick and o.shown ~= false then
+            local text = o.text.text or ""
+            if text:find("video guide", 1, true) then link = o end
+            if text:find("Not a link", 1, true) then decoy = o end
+            if text:find("Odd link", 1, true) then odd = o end
+            if text:find("Talk to", 1, true) then plain = o end
+        end
+    end
+    Check(link ~= nil and link.url == "https://youtu.be/abc", "the row of a link carries its address")
+    Check(decoy ~= nil and decoy.url == nil and plain ~= nil and plain.url == nil,
+        "and a row that is no link does not, whatever its element has")
+    Check(odd ~= nil and odd.url == nil, "nor a link whose address is not text")
+    local opened, went = {}, {}
+    rxp.comms = { OpenLink = function(url) opened[#opened + 1] = url end }
+    rxp.SetStep = function(n) went[#went + 1] = n end
+    link.scripts.OnClick(link, "LeftButton")
+    Check(#opened == 1 and opened[1] == "https://youtu.be/abc" and #went == 0, "a click opens it, with no shift, and skips nothing")
+    local ns = w.ns
+    ns.SetRXPWindowOption("rxpWindowSkip", "click")
+    link.scripts.OnClick(link, "LeftButton")
+    Check(#opened == 2 and #went == 0, "also where a plain click skips a step: the link is the row's")
+    ns.SetRXPWindowOption("rxpWindowSkip", "shift")
+    w.shift = true
+    link.scripts.OnClick(link, "LeftButton")
+    Check(#opened == 2 and #went == 1 and went[1] == 37, "with shift it is the skip, as everywhere in the step")
+    w.shift = false
+    link.scripts.OnClick(link, "RightButton")
+    Check(#opened == 2 and w.menus == 1, "and a right click is the menu")
+    plain.scripts.OnClick(plain, "LeftButton")
+    Check(#opened == 2 and #went == 1, "a row with no link does what it did")
+    ns.SetRXPWindowOption("rxpWindowSkip", "click")
+    plain.scripts.OnClick(plain, "LeftButton")
+    Check(#opened == 2 and #went == 2 and went[2] == 37, "also where a plain click skips: the row of no link skips the step")
+    ns.SetRXPWindowOption("rxpWindowSkip", "shift")
+
+    w.env.GameTooltip.lines = nil
+    link.scripts.OnEnter(link)
+    Check(w.env.GameTooltip.owner == link and w.env.GameTooltip.lines[1] == "https://youtu.be/abc",
+        "the tooltip of a link is its address")
+    w.env.GameTooltip.owner = nil
+    ns.SetRXPWindowOption("rxpWindowTips", false)
+    link.scripts.OnEnter(link)
+    Check(w.env.GameTooltip.owner == nil, "and Show Tooltips turns it off")
+    ns.SetRXPWindowOption("rxpWindowTips", true)
+
+    -- RestedXP before it had OpenLink: its own popup, with the address where its popup reads it
+    rxp.comms = nil
+    local popup
+    w.env.StaticPopup_Show = function(name) popup = { name = name, url = rxp.url } end
+    link.scripts.OnClick(link, "LeftButton")
+    Check(popup and popup.name == "RXP_Link" and popup.url == "https://youtu.be/abc" and rxp.url == nil,
+        "without OpenLink: its popup, and the address is not left behind")
+    w.env.StaticPopup_Show = nil
+    link.scripts.OnClick(link, "LeftButton")
+    Check(#w.reported == 0, "and with no popup either nothing happens, and nothing is reported")
+    rxp.comms = { OpenLink = function() error("open") end }
+    link.scripts.OnClick(link, "LeftButton")
+    Check(#w.reported == 1 and w.reported[1]:find("open", 1, true), "a link that raises is reported and not raised")
 end
 
 -- a click on the step skips it, and a click on a step of the list goes to it, with shift to start
@@ -1115,6 +1302,226 @@ do
     ns.SetRXPWindowTheme("")
 end
 
+-- the buttons of RestedXP's Active Items window can be dragged onto an action bar, with Shift held
+do
+    local function Setup(account)
+        local w = Start(account or { rxpWindow = true })
+        local env = w.env
+        w.calls, w.slots, w.charMacros, w.shift = {}, {}, 0, true
+        local function Note(...) w.calls[#w.calls + 1] = { ... } end
+        env.GetNumMacros = function() return 5, w.charMacros end
+        env.GetMacroInfo = function(index) return w.slots[index] end
+        env.CreateMacro = function(...) Note("create", ...) return 121 end
+        env.EditMacro = function(...) Note("edit", ...) return (...) end
+        env.PickupMacro = function(...) Note("macro", ...) end
+        env.C_Spell = { PickupSpell = function(...) Note("spell", ...) end }
+        env.C_ToyBox = { PickupToyBoxItem = function(...) Note("toy", ...) end }
+        env.C_Container = { PickupContainerItem = function(...) Note("bag", ...) end }
+        env.PickupInventoryItem = function(...) Note("equipped", ...) end
+        w.Note = Note
+        w.items = Object(w.everything)
+        w.list, w.reads = {}, 0
+        local base = getmetatable(w.items).__index
+        setmetatable(w.items, { __index = function(t, key)
+            if key == "buttonList" then
+                w.reads = w.reads + 1
+                return w.list
+            end
+            return base(t, key)
+        end })
+        w.rxp.activeItemFrame = w.items
+        w.rxp.UpdateItemFrame = function() end
+        return w
+    end
+    local function Button(w, fields)
+        local b = Object(w.everything)
+        b.regs = 0
+        function b:RegisterForDrag(...)
+            self.regs = self.regs + 1
+            self.dragFor = { ... }
+        end
+        for k, v in pairs(fields) do b[k] = v end
+        w.list[#w.list + 1] = b
+        w.rxp.UpdateItemFrame()
+        return b
+    end
+    local function Macro(w, name, body, icon)
+        local texture = Object(w.everything)
+        texture:SetTexture(icon)
+        return Button(w, { macro = true, name = name, icon = texture, attrs = { macrotext = body } })
+    end
+    local function Redraw(w)
+        w.rxp.v2:UpdateGuideWindow()
+        Flush(w)
+    end
+    local function Drag(b) b.hooks.OnDragStart(b) end
+    local BODY = "/cast Cooking\n/run print(1)"
+    local OURS = "RXP Active Item"
+
+    local w = Setup()
+    local egg = Macro(w, "Herb Baked Egg", BODY, 132834)
+    Check(egg.dragFor == nil, "a button is not wired before the window draws")
+    Redraw(w)
+    Check(egg.dragFor and egg.dragFor[1] == "LeftButton" and egg.regs == 1 and egg.hooks.OnDragStart ~= nil,
+        "a button of the Active Items window can be dragged with the left button")
+    Redraw(w)
+    Check(egg.regs == 1, "and is wired once")
+    local reads = w.reads
+    w.rxp.UpdateItemFrame()
+    Check(w.reads == reads + 1, "RestedXP's update is hooked once, however often the window draws")
+    local late = Button(w, { spell = true, itemId = 8004 })
+    w.rxp.UpdateItemFrame()
+    Check(late.dragFor ~= nil, "a button RestedXP makes as it updates the window is wired as well")
+
+    w.shift = false
+    Drag(egg)
+    Check(#w.calls == 0, "with no modifier held nothing is picked up")
+    Drag(late)
+    Check(#w.calls == 0, "whatever the button is")
+    w.shift = true
+
+    Drag(egg)
+    Check(#w.calls == 2 and w.calls[1][1] == "create" and w.calls[1][2] == OURS and w.calls[1][3] == 132834
+        and w.calls[1][4] == BODY and w.calls[1][5] == true and w.calls[2][1] == "macro" and w.calls[2][2] == 121,
+        "a macro is made for the character, with one name, the button's picture and text, and picked up")
+    w.calls, w.charMacros, w.slots[121] = {}, 1, OURS
+    Drag(Macro(w, "Sit", "/sit", 134414))
+    Check(#w.calls == 2 and w.calls[1][1] == "edit" and w.calls[1][2] == 121 and w.calls[1][3] == OURS
+        and w.calls[1][4] == 134414 and w.calls[1][5] == "/sit" and w.calls[2][1] == "macro" and w.calls[2][2] == 121,
+        "another button's macro is written over the same one, and picked up: no second macro is made")
+    w.calls, w.charMacros, w.slots = {}, 3, { [5] = OURS, [121] = "Mine", [123] = OURS }
+    Drag(egg)
+    Check(#w.calls == 2 and w.calls[1][1] == "edit" and w.calls[1][2] == 123,
+        "ours is looked for among the character's macros, after the account's, and found where it is")
+    w.calls, w.charMacros, w.slots = {}, 2, { [5] = OURS, [121] = "Mine", [122] = "Other" }
+    Drag(egg)
+    Check(#w.calls == 2 and w.calls[1][1] == "create", "a macro of that name among the account's is not ours and is not written over")
+    w.calls, w.slots, w.charMacros = {}, { [5] = OURS }, 0
+    Drag(egg)
+    Check(#w.calls == 2 and w.calls[1][1] == "create", "also with the character having none")
+    w.env.MAX_ACCOUNT_MACROS = 36
+    w.calls, w.slots, w.charMacros = {}, { [37] = OURS, [121] = OURS }, 1
+    Drag(egg)
+    Check(#w.calls == 2 and w.calls[1][1] == "edit" and w.calls[1][2] == 37,
+        "the number of account macros is the game's own when it says it")
+    w.env.MAX_ACCOUNT_MACROS = nil
+    w.slots, w.calls, w.charMacros = {}, {}, 0
+    local noicon = Button(w, { macro = true, name = "Sit", attrs = { macrotext = "/sit" } })
+    w.rxp.UpdateItemFrame()
+    Drag(noicon)
+    Check(w.calls[1] and w.calls[1][2] == OURS and w.calls[1][3] == 134400, "a button with no picture has the question mark")
+
+    w.calls, w.printed = {}, {}
+    local long = Macro(w, "Long", ("x"):rep(256), 1)
+    local exact = Macro(w, "Exact", ("x"):rep(255), 1)
+    w.rxp.UpdateItemFrame()
+    Drag(long)
+    Check(#w.calls == 0 and #w.printed == 1 and w.printed[1]:find("too long", 1, true), "a text of 256 is too long: said, and not made")
+    Drag(exact)
+    Check(#w.calls == 2 and w.calls[1][1] == "create", "and one of 255 is not")
+    w.calls, w.printed, w.charMacros = {}, {}, 18
+    Drag(egg)
+    Check(#w.calls == 0 and #w.printed == 1 and w.printed[1]:find("macros are full", 1, true),
+        "a character with 18 macros has no room: said, and nothing is made")
+    w.charMacros = 17
+    Drag(egg)
+    Check(#w.calls == 2 and w.calls[1][1] == "create", "and with 17 there is")
+    w.calls, w.printed, w.charMacros, w.slots[121] = {}, {}, 18, OURS
+    Drag(egg)
+    Check(#w.calls == 2 and w.calls[1][1] == "edit", "but ours, which is there, needs no room")
+    w.slots, w.calls, w.charMacros = {}, {}, 0
+    Drag(Macro(w, "Nothing", "", 1))
+    Check(#w.calls == 0, "a macro with no text is not made")
+    local bare = Button(w, { macro = true, name = "Bare" })
+    Drag(bare)
+    Check(#w.calls == 0, "nor one of a button with none")
+
+    w.calls = {}
+    Drag(late)
+    Check(#w.calls == 1 and w.calls[1][1] == "spell" and w.calls[1][2] == 8004, "a spell is picked up")
+    Drag(Button(w, { toy = true, itemId = 64383 }))
+    Drag(Button(w, { bag = 0, slot = 3, itemId = 6948 }))
+    Drag(Button(w, { invSlot = 13, itemId = 2000 }))
+    Drag(Button(w, { itemId = 5 }))
+    Check(#w.calls == 4 and w.calls[2][1] == "toy" and w.calls[2][2] == 64383 and w.calls[3][1] == "bag"
+        and w.calls[3][2] == 0 and w.calls[3][3] == 3 and w.calls[4][1] == "equipped" and w.calls[4][2] == 13,
+        "a toy, an item in a bag and one worn are picked up where they are, and one that is nowhere is not")
+    w.env.C_Spell = nil
+    w.env.PickupSpell = function(...) w.Note("spell-global", ...) end
+    w.calls = {}
+    Drag(late)
+    Check(#w.calls == 1 and w.calls[1][1] == "spell-global" and w.calls[1][2] == 8004, "a game that has the spell call as a global: that")
+    w.env.C_Spell = {}
+    w.calls = {}
+    Drag(late)
+    Check(#w.calls == 1 and w.calls[1][1] == "spell-global", "a C_Spell without the call: the global one")
+    w.env.PickupSpell = nil
+    w.calls = {}
+    Drag(late)
+    Check(#w.calls == 0 and #w.reported == 0, "a game with neither: nothing happens, and nothing is reported")
+
+    w.calls = {}
+    w.env.InCombatLockdown = function() return true end
+    Drag(egg)
+    Check(#w.calls == 0, "in a fight nothing is picked up")
+    local fresh = Button(w, { spell = true, itemId = 1 })
+    w.rxp.UpdateItemFrame()
+    Check(fresh.dragFor == nil, "and a button made in a fight is not wired then")
+    w.env.InCombatLockdown = function() return false end
+    Redraw(w)
+    Check(fresh.dragFor ~= nil, "but when it is over")
+    w.env.GetCursorInfo = function() return "item", 6948 end
+    Drag(egg)
+    Check(#w.calls == 0, "with something on the cursor nothing is picked up")
+    w.env.GetCursorInfo = nil
+    w.env.CreateMacro = function() error("create") end
+    w.slots = {}
+    Drag(egg)
+    Check(#w.calls == 0 and #w.reported == 1 and w.reported[1]:find("create", 1, true),
+        "a macro that cannot be made is reported and not raised, and none is picked up")
+    w.env.GetNumMacros = function() error("count") end
+    Drag(egg)
+    Check(#w.calls == 0, "nor one whose count cannot be read")
+    w.env.C_Spell = { PickupSpell = function() error("spell") end }
+    Drag(late)
+    Check(#w.calls == 0, "and a pickup that raises is not raised")
+
+    local off = Setup({})
+    local plain = Macro(off, "Herb Baked Egg", BODY, 132834)
+    Redraw(off)
+    Check(plain.dragFor == nil, "with the window off nothing is wired")
+    local gone = Setup()
+    local wired = Macro(gone, "Herb Baked Egg", BODY, 132834)
+    Redraw(gone)
+    Check(wired.dragFor ~= nil, "the window on: wired")
+    gone.ns.SetRXPWindow(false)
+    Flush(gone)
+    Drag(wired)
+    Check(#gone.calls == 0, "turned off after: a button that was wired picks nothing up, its hook being there still")
+    local after = Button(gone, { spell = true, itemId = 8004 })
+    gone.rxp.UpdateItemFrame()
+    Check(after.dragFor == nil, "and one RestedXP makes then is not wired")
+    gone.ns.SetRXPWindow(true)
+    Flush(gone)
+    Redraw(gone)
+    Check(after.dragFor ~= nil, "on again: it is")
+    Drag(wired)
+    Check(#gone.calls > 0, "and what was wired picks up again")
+
+    local modern = Setup()
+    modern.rxp.activeItemFrame, modern.rxp.activeItemWindow = nil, modern.items
+    local fresh39 = Macro(modern, "Herb Baked Egg", BODY, 132834)
+    Redraw(modern)
+    Check(fresh39.dragFor and fresh39.dragFor[1] == "LeftButton", "4.11.39: a button of the widget can be dragged")
+    local later39 = Button(modern, { spell = true, itemId = 8004 })
+    modern.rxp.UpdateItemFrame()
+    Check(later39.dragFor ~= nil, "4.11.39: and one RestedXP makes as it updates the window")
+    local neither = Setup()
+    neither.rxp.activeItemFrame = nil
+    Redraw(neither)
+    Check(#neither.reported == 0, "RestedXP with no Active Items window: nothing to wire and no error")
+end
+
 -- RestedXP's windows that are not there yet are taken when they are, at whatever redraw is first
 do
     local w = Start({ rxpWindow = true }, { later = true })
@@ -1163,6 +1570,23 @@ do
         "RestedXP's V2 interface off: no window, and RestedXP's own is left alone")
     w = Start({ rxpWindow = true }, { oldV2 = true })
     Check(w.ns.RXPWindowReady() == true and Window(w) ~= nil, "RestedXP before 4.11.38 (IsGuideWindowEnabled): ready")
+    w = Start({ rxpWindow = true }, { oldV2 = true, v2 = false })
+    Check(Window(w) == nil and w.ns.RXPWindowReady() == false and w.guide.frame.alpha == nil,
+        "and off under it: no window, and RestedXP's own is left alone")
+    w = Start({ rxpWindow = true })
+    w.rxp.v2.IsGuideWindowEnabled = function() return true end
+    w.rxp.v2.IsEnabled = function() return false end
+    Check(w.ns.RXPWindowReady() == false, "both names: the newer one is the one asked")
+    w.rxp.v2.IsGuideWindowEnabled = function() return false end
+    w.rxp.v2.IsEnabled = function() return true end
+    Check(w.ns.RXPWindowReady() == true, "the newer one on: on, whatever the older one says")
+    w.rxp.v2.IsEnabled = "gone"
+    w.rxp.v2.IsGuideWindowEnabled = function() return true end
+    Check(w.ns.RXPWindowReady() == true, "a name that is not a function is passed over")
+    w.rxp.v2.IsEnabled = nil
+    Check(w.ns.RXPWindowReady() == true, "and the older one when it is the only one")
+    w.rxp.v2.IsGuideWindowEnabled = nil
+    Check(w.ns.RXPWindowReady() == false, "neither name: not ready, and nothing is raised")
     w = Start({ rxpWindow = true })
     w.rxp.currentGuide = { empty = true, steps = {} }
     w.rxp.v2:UpdateGuideWindow()
@@ -1980,6 +2404,42 @@ do
     Check(buttons[1].placeholder.id == 2056011 and buttons[2].placeholder.id == 135274,
         "the window off: RestedXP's placeholders are back")
 
+    -- RestedXP's Active Items window is left where the player puts it, as its Active Targets window is: the window
+    -- gives it its look and no place, and nothing of it hangs from the window
+    local own = Begin({ rxpWindow = true }, Both)
+    local win, held = Window(own), own.rxp.activeItemFrame
+    held:ClearAllPoints()
+    held:SetPoint("CENTER", own.env.UIParent, "CENTER", 10, 20)
+    own.rxp.SetStep()
+    Flush(own)
+    local p = held.points[1]
+    Check(#held.points == 1 and p[1] == "CENTER" and p[2] == own.env.UIParent and p[4] == 10 and p[5] == 20,
+        "the Active Items window stays where it was put, through a redraw")
+    Check(held.savePosition == nil and held.mouse ~= false and held.title.mouse ~= false,
+        "RestedXP still saves its place and it is still moved by hand")
+    own.ns.SetRXPWindow(false)
+    Flush(own)
+    own.ns.SetRXPWindow(true)
+    Flush(own)
+    p = held.points[1]
+    Check(#held.points == 1 and p[1] == "CENTER" and p[4] == 10 and held.savePosition == nil and held.mouse ~= false,
+        "also with the window off and on")
+    held.IsProtected = function() return true end
+    local anchored = false
+    for _, o in ipairs(own.everything) do
+        if o.IsProtected and o:IsProtected() then
+            for _, point in ipairs(o.points or {}) do
+                if point[2] == win then anchored = true end
+            end
+        end
+    end
+    Check(not anchored, "and no frame with buttons hangs from the window: it would block its size in a fight")
+    own.env.InCombatLockdown = function() return true end
+    own.rxp.SetStep()
+    Flush(own)
+    Check(#own.reported == 0 and win.width > 0 and held.points[1][1] == "CENTER",
+        "the window is drawn in a fight, and the Active Items window is not moved")
+
     -- RestedXP 4.11.39: the same two windows are widgets. UpdateTheme restyles the frame, the title is the widget's and not
     -- the frame's, the frame has no UpdateVisuals and the targets no RenderTargetFrameBackground. Hooking what is not
     -- there is an error in the game.
@@ -2293,7 +2753,6 @@ do
     local account = { rxpWindow = true }
     local w = Start(account)
     local f = Window(w)
-    local LOGO = "Interface\\AddOns\\RXPGuides\\Textures\\rxp_logo-64"
     local function Boxes()
         local out = {}
         for _, o in ipairs(w.frames) do
@@ -2302,8 +2761,8 @@ do
         return out
     end
     local boxes = Boxes()
-    Check(#boxes == 1 and boxes[1].logo.shown and boxes[1].logo.texture == LOGO,
-        "RestedXP's logo, from RestedXP's own files, is in the current step's box")
+    Check(#boxes == 1 and boxes[1].logo.shown and boxes[1].logo.texture == "Interface/AddOns/RXPGuides/Textures/v2/rxp-icon-logo",
+        "RestedXP's logo, the icon of its V2 window from its own files, is in the current step's box")
     local logo = boxes[1].logo
     Check(logo.points[1][1] == "TOPRIGHT" and logo.points[1][2] == boxes[1] and logo.points[1][3] == "TOPRIGHT"
         and logo.points[1][4] == -7 and logo.points[1][5] == -7, "in its top right corner")

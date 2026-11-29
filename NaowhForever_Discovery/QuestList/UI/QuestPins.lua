@@ -14,8 +14,8 @@ local PERCENT = Completo.C.PERCENT
 local QUEST_PIN_SCALE = 0.5
 local EVENTS = { "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_REMOVED", "PLAYER_LEVEL_UP", "SKILL_LINES_CHANGED",
     "LEARNED_SPELL_IN_SKILL_LINE", "CALENDAR_UPDATE_EVENT_LIST" }
-local OWN_KEYS = { enabled = true, mapPins = true, mapGrey = true, mapChainsOnly = true, mapPinSize = true,
-    mapDungeon = true, mapDungeonColor = true }
+local OWN_KEYS = { enabled = true, mapPins = true, mapGrey = true, mapChainsOnly = true, mapPvP = true,
+    mapPinSize = true, mapDungeon = true, mapDungeonColor = true }
 local TEXT_GIVER = ns.L("Quest giver")
 local TEXT_DROPS = ns.L("Drops %s, which begins:")
 local TEXT_LEVEL = ns.L("Level %d")
@@ -37,7 +37,7 @@ local REPUTATION_RGB = { r = 0.5, g = 0.75, b = 1 }
 local XP_SEP = "   "
 local GAINS_XP, GAINS_MONEY, GAINS_REPUTATION = 1, 2, 3
 local XP_FULL_LEVELS = 5
-local XP_TENTHS, XP_TENTHS_LOST_PER_LEVEL, XP_MIN_TENTHS = 10, 2, 1
+local XP_TENTHS, XP_TENTHS_LOST_PER_LEVEL, XP_MIN_TENTHS = 10, 2, 5
 local XP_ROUNDING = { { 100, 5 }, { 500, 10 }, { 1000, 25 } }
 local XP_ROUNDING_TOP = 50
 
@@ -276,9 +276,12 @@ function provider:RefreshAllData()
     self:RemoveAllData()
     if not On() then return end
     local map = self:GetMap()
+    local maps, any = OpenMap.Maps(map), false
+    for _, mapID in ipairs(maps) do any = any or Q.HasGivers(mapID) end
+    if not any then return end
     Q.Update()
-    for _, mapID in ipairs(OpenMap.Maps(map)) do
-        for _, giver in ipairs(Q.Givers(mapID, S.Get("mapGrey"), S.Get("mapChainsOnly"))) do
+    for _, mapID in ipairs(maps) do
+        for _, giver in ipairs(Q.Givers(mapID, S.Get("mapGrey"), S.Get("mapChainsOnly"), not S.Get("mapPvP"))) do
             local x, y = OpenMap.Spot(map, mapID, giver.x / PERCENT, giver.y / PERCENT)
             if x then map:AcquirePin(TEMPLATE, giver, x, y) end
         end

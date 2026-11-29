@@ -2,9 +2,152 @@
 
 ## Unreleased
 
+### Fixed
+- The Market: buying a commodity no longer shows "Internal auction error" after the purchase goes
+  through.
+- Stat Weights: a druid's spec switch names Feral DPS and Feral Tank instead of showing "Feral"
+  twice.
+- Stat Weights: gear in a lighter armor type your class can still wear (a druid's cloth, a hunter's
+  leather) gets its upgrade line again, so a healing druid in cloth sees its upgrades.
+- Buff Reminders: an Intellect or Spirit elixir no longer reminds while a stronger Arcane Intellect
+  or Divine Spirit is up, and Other Buffs counts Forever's Rumsey Rum Dark.
+
+### Changed
+- Stat Weights: on a spec that is not the one your tooltips use, the window says which spec they use,
+  with a link to switch to the one you are editing.
+
+## 1.5.1
+
+### Added
+- Market Farm: click a herb, vein or skinning camp on the zone's map to loop only the spots that
+  give its item; click it again to loop everything.
+- The Market: the Buy tab's Upgrades view sorts by required level as well as by gain; click Level or
+  Gain beside its price box. Each row shows the piece's required level.
+- Map & Pins: PvP Quests, turn it off to keep Warsong Gulch, Arathi Basin and Alterac Valley quest
+  givers off the map and minimap.
+- Loot Rolls is back: a small window of the group's rolls showing who picked Need, Greed or Pass,
+  their roll and who won. Turn it on on the Loot & Items page.
+- Buff Reminders: profession cooldown tooltips show hours and minutes left, like "3h 30m".
+
+### Changed
+- Roll Bars shows the item tooltip when you hover the item name as well as the icon.
+- The Market: with the Gamepad interface style on, The Market window, tooltip prices, Record Gold
+  and watch alerts now work; only the parts on Blizzard's auction house, bag and mail windows stay
+  off.
+- Dungeon Journal: the Run Panel is now on by default. Turn it off in /nf, Dungeon Journal, Journal,
+  Run Panel.
+- Professions: with the Forever skin, the window wears the game's frame and art, with the
+  profession's name on the title bar and its card behind the recipe.
+- Professions: with the Forever skin, skill bars on the window and the overview are the game's, with
+  each profession's moving fill and gryphons or wyverns.
+- Professions: with the Forever skin, the recipe list, search box, number boxes and scroll bar use
+  the game's art.
+- Professions: with the Forever skin, the difficulty line (Skill-up Thresholds) is the game's stat
+  bar, with the numbers on top and an arrow at your skill.
+- Professions: the overview stays Naowh's in combat; its spell buttons work again once combat ends.
+
+### Fixed
+- Quest List: opening the world map in a dungeon no longer stutters reading your quests when no
+  quest giver stands on that map.
+- Journeys no longer sends walks from Orgrimmar's west road out the west gate and round to the main
+  gate.
+- Journeys: no error when combat starts just as a walk is being planned.
+- Talent Builds, the Consumable Bar editor and BiS section headings no longer overlap when button or
+  heading text is long, as in Russian.
+- Journeys walks no longer go the long way round rocky ground that you can walk over, and Eastern
+  Kingdoms walks between the Wetlands and Loch Modan go through Dun Algaz.
+- Buff Reminders: the Weapon Enhancement Reminder offers sharpening stones only for sharp weapons
+  and weightstones only for blunt ones, so a fist weapon or mace no longer gets a stone it can't
+  take.
+- Flight Timer: Mount Hyjal flights show the right time instead of running about 65% long.
+- Flight Timer: a saved flight time far shorter than the real flight is no longer used.
+- Buff Reminders: Profession Cooldown Reminders no longer say Mooncloth or a transmute is ready
+  while it is still on cooldown. Open the profession once to pick up a cooldown used before the
+  update.
+- Blessings: the window opens again with a PallyPower paladin in your group, or another paladin's
+  row you may not change, instead of erroring with its grid half drawn.
+- Professions: the window no longer jumps when you start dragging it.
+- Professions: if combat starts just as the overview is open, the game's overview shows instead of
+  an invisible window that blocks clicks until combat ends.
+
+## 1.5.0
+
+### Roll Bars
+
+Roll Bars restyles the game's own Need, Greed and Pass popups. Turn it on on the Loot & Items page.
+- Set their size, bar texture and colours, background, borders, icon, and the size and place of
+  every text. A live preview shows each change: drag its edges, scroll over a part to change it, or
+  click a part to jump to its setting.
+- Bigger Need, Greed and Pass buttons that count who picked each, and name them when you point at
+  one.
+- Items on your BiS list get an orange border, a star by their name and a glow: a Flash when the
+  roll appears (for 1 to 10 seconds, or always on) or Pixel Lines.
+- Show Winner keeps a roll on screen once it ends, with who won it and their roll, on the left or
+  right.
+- Test Rolls shows three sample rolls where yours will appear; move them in the HUD Editor.
+- Turn Off EllesmereUI's Popup Skin, for players who use both.
+- It replaces the Loot Rolls window.
+
+### Added
+- BiS List: a PvP Gear setting (Settings, Lists card). Turn it off to leave PvP rank, battleground
+  and PvP vendor gear out of the picker, Pre-raid BiS and generated lists.
+
+### Changed
+- BiS, Market and Professions: item tooltips show the comparison with your equipped item only while
+  you hold Shift, like the Dungeon Journal.
+- Settings previews stay on screen while you scroll through their card's settings.
+
+## 1.4.12
+
+### Added
+- Blessings: Player List Side, on the Blessings settings page, opens the class player list above,
+  below, left or right of the bar.
+- Dungeon Journal: Blackmaw Hold's map shows its bosses, the Moontouched Wanderer, The Twin Bears'
+  totems and the stairs between its levels.
+- Dungeon Journal: quest pins for the Ghostly Attendant (An Ancient Grudge, Hall of Thanes) and The
+  Book of Ur (Shadowfang Keep).
+- Dungeon Journal: Dark Iron Legacy has a tip: die in the lava by the great chain and talk to
+  Franclorn Forgewright as a ghost.
+- Dungeon Journal > Quest Tracker: Only My Quests at Max Level lists only the dungeon quests in your
+  log once you are max level.
+- RestedXP: the Naowh window says in chat why it can't show when RestedXP's V2 interface is off or
+  RestedXP changed.
+- Racial and Class Tracking: Hide Text shows the reminder icons without their Track text.
+- RestedXP: macros, spells and items in the Active Items window can be dragged onto an action bar by
+  holding Shift.
+- Professions: Buy Vendor Items Automatically (off by default, needs Vendor Items on Shopping List)
+  buys your Shopping List's vendor materials as soon as you open a merchant that sells them. Hold
+  Shift as you open the merchant to skip it for that visit.
+
 ### Changed
 - Dungeon Journal: its data is updated to WoW Forever build 1.60.1.71139.
 - Dungeon Journal: boss loot updated from the latest Forever loot lists.
+- Dungeon Journal: the Dungeon Quests title shows the quests you have handed in out of all of them
+  there, e.g. 3/7.
+- Dungeon Journal > Quest Tracker: Skip at Max Level is now called Hide at Max Level.
+- RestedXP: the logo in the Naowh window follows RestedXP's theme.
+
+### Fixed
+- Discovery: the tab names are no longer cut short; the page switches and the search box sit on
+  their own row under the tabs.
+- Blessings: the class player list no longer opens behind unit frames near the Blessing Bar.
+- Group Finder Roles: rows that do not match your role picks no longer reappear in the Group Finder.
+- BiS List: spec rankings and pre-raid picks no longer offer class quest rewards your class cannot
+  take, such as Forest's Embrace for Shamans.
+- Quest List: holding Shift over a quest giver shows the right XP for quests far below your level
+  (half, as Forever gives, not a tenth).
+- Dungeon Journal: map spots moved from players' reports: Shadowfang Keep's Commander Springvale,
+  Baron Silverlaine, Fel Steed, Arugal's Voidwalker and Archmage Arugal, Gnomeregan's Sparklematic
+  5200 and Kernobee, and the Scarlet Monastery Library's entrance.
+- Dungeon Journal: A Taste of Flame lists its whole chain from Divine Retribution, and The Test of
+  Righteousness starts with The Tome of Valor (1649 and 1650).
+- Quest List: Season of Discovery quests that Forever does not offer are no longer listed.
+- BiS List: the Auto list no longer picks a leveling item from a class quest your class cannot take,
+  such as Furen's Armor's chest for Protection Paladins.
+- Buff Reminders: profession cooldown reminders name the character with their surname, not their
+  first name alone.
+- RestedXP: links in a step, like video guides, open when clicked in the Naowh window.
+- BiS List: Hunters are no longer offered thrown weapons as ranged-slot upgrades.
 
 ## 1.4.11
 

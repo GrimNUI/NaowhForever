@@ -2088,8 +2088,8 @@ do
     state.instance = { id = 36, name = "The Deadmines" }
     EnterWorld()
     check("until you leave and come back", tracker:IsShown())
-    -- Skip at Max Level: off by default; on, a max-level character enters with it closed.
-    check("Skip at Max Level is off by default", state.defaults.trackerSkipMaxLevel == false)
+    -- Hide at Max Level: off by default; on, a max-level character enters with it closed.
+    check("Hide at Max Level is off by default", state.defaults.trackerSkipMaxLevel == false)
     tracker:Hide()
     tracker.scripts.OnHide(tracker)
     state.instance = nil
@@ -2111,6 +2111,37 @@ do
     EnterWorld()
     check("below max level it still opens", tracker:IsShown())
     S.Set("trackerSkipMaxLevel", false)
+    -- Only My Quests at Max Level: off by default; on, at max level the tracker lists only the
+    -- quests in your log, and does not open on a dungeon where you have none.
+    do
+        local Quests, Tracker = ns.Journal.Quests, ns.Journal.QuestTracker
+        local function Reenter()
+            tracker:Hide()
+            tracker.scripts.OnHide(tracker)
+            state.instance = nil
+            EnterWorld()
+            state.instance = { id = 36, name = "The Deadmines" }
+            EnterWorld()
+        end
+        check("Only My Quests at Max Level is off by default", state.defaults.trackerLogOnlyMaxLevel == false)
+        local mine = Quests.List(deadmines.quests, {}, {})[1]
+        S.Set("trackerLogOnlyMaxLevel", true)
+        check("on, below max level it changes nothing", not Tracker.LogOnly() and tracker:IsShown())
+        state.maxLevel = state.level
+        check("at max level, with none in your log, none are listed",
+            mine ~= nil and #Quests.List(deadmines.quests, {}, {}, false, false, true) == 0)
+        Reenter()
+        check("and entering the dungeon leaves it closed", not tracker:IsShown())
+        state.logged[mine.quest[1]] = 1
+        state.onQuest = { [mine.quest[1]] = true }
+        Reenter()
+        check("one in your log: it opens", tracker:IsShown())
+        local logOnly = Quests.List(deadmines.quests, {}, {}, false, false, true)
+        check("listing that quest alone", #logOnly == 1 and logOnly[1].quest == mine.quest)
+        S.Set("trackerLogOnlyMaxLevel", false)
+        check("off again, the rest are back", #Quests.List(deadmines.quests, {}, {}) > 1 and tracker:IsShown())
+        state.logged[mine.quest[1]], state.onQuest, state.maxLevel = nil, nil, nil
+    end
     -- A /reload inside: the settings are applied during that loading screen's own event, so
     -- applying them has to look where you are.
     tracker:Hide()
@@ -2662,6 +2693,16 @@ do
             if type(text) == "string" and text:find("^%d+ to do$") then toDo = true end
         end
         check("the header counts the quests left to do", toDo)
+        local hallDone, hallTotal = J.Quests.Progress(hall.quests)
+        local doneOf = hallDone .. "/" .. hallTotal .. "|r"
+        local counted = false
+        for _, font in ipairs(state.fonts) do
+            local text = rawget(font, "text")
+            if type(text) == "string" and text:find("QUESTS", 1, true) and text:find(doneOf, 1, true) then
+                counted = true
+            end
+        end
+        check("the quests' title counts them handed in of all of them", hallTotal > 0 and counted)
         check("no Share All out of a group", LinkSaying("Share All") == nil)
         state.party = { { name = "Ally", quests = {} } }
         ns.OpenJournalWindow(hall)
@@ -2948,7 +2989,7 @@ do
                 check("it starts, takes or is used for a quest: " .. data.name, roles > 0)
             end
         end
-        check("the quest givers and objects of every classic dungeon with one inside", entries == 56 and maps == 19)
+        check("the quest givers and objects of every classic dungeon with one inside", entries == 60 and maps == 21)
 
         local function QuestPins()
             local list = {}
@@ -3073,6 +3114,36 @@ do
         state.account.journalMapPins = placedBefore
         for pinKey, spot in pairs(shippedSpots) do depthsPins[pinKey] = spot end
     end)() end
+
+    -- Spots moved or added from players' reports (2026-11-26): each on its floor and where it was put.
+    do
+        local REPORTED = {
+            BlackmawHold = { [247206] = { 1, 0.424, 0.7 }, [269104] = { 1, 0.589, 0.842 },
+                [247198] = { 1, 0.711, 0.773 }, [247195] = { 2, 0.715, 0.269 }, [247231] = { 3, 0.585, 0.35 },
+                [247209] = { 4, 0.447, 0.363 }, [-570888] = { 4, 0.431, 0.445 }, [247207] = { 5, 0.558, 0.347 },
+                [-570890] = { 5, 0.474, 0.513 }, [247234] = { 6, 0.638, 0.586 } },
+            HallOfThanes = { [265002] = { 1, 0.427, 0.647 } },
+            Gnomeregan = { [-142487] = { 1, 0.452, 0.877 }, [7850] = { 2, 0.776, 0.797 } },
+            ShadowfangKeep = { [4278] = { 1, 0.279, 0.6 }, [3864] = { 1, 0.322, 0.595 }, [3887] = { 1, 0.162, 0.807 },
+                [4627] = { 5, 0.593, 0.538 }, [-36738] = { 5, 0.451, 0.538 }, [4275] = { 7, 0.625, 0.191 } },
+        }
+        for key, spots in pairs(REPORTED) do
+            for id, want in pairs(spots) do
+                local spot = J.Maps[key].pins[id]
+                check("a reported spot: " .. key .. " " .. id, spot ~= nil and spot[1] == want[1]
+                    and spot[2] == want[2] and spot[3] == want[3])
+            end
+        end
+        local library = J.Maps.ScarletMonasteryLibrary.entrance
+        check("the Library's entrance on its swirl", library[1] == 1 and library[2] == 0.13 and library[3] == 0.245)
+        local totems = {}
+        for _, data in ipairs(J.Maps.BlackmawHold.quests) do totems[data.object] = data.use[1] end
+        check("Blackmaw Hold's two totems are The Twin Bears'", totems[570890] == 92066 and totems[570888] == 92066)
+        local ups = {}
+        for _, stairs in ipairs(J.Maps.BlackmawHold.stairs) do ups[stairs[1] .. ">" .. stairs.to] = true end
+        check("Blackmaw Hold's stairs: down from the Grove, back up out of the Grotto, then down level by level",
+            ups["1>2"] and ups["2>1"] and ups["1>3"] and ups["3>4"] and ups["4>5"] and ups["5>6"])
+    end
 
     local NOT_PLACED = {
         Dalaran = { [246931] = "Mana Wraith" },
@@ -3330,14 +3401,14 @@ do
         local blackmaw = J.Get("BlackmawHold")
         J.OpenDungeonMap(blackmaw)
         local blackmawView = J.DungeonMap.windowView
-        check("Blackmaw Hold: no pins yet, so all its pictures are offered", blackmawView.dungeon == blackmaw
-            and FloorsOf(blackmawView) == "1,2,3,4,5,6"
-            and blackmawView.picture.texture == "Interface\\AddOns\\NaowhForever_DungeonJournal\\Media\\Maps\\BlackmawHold_1"
-            and rawget(blackmawView.floorName, "text") == "Blackmaw Grove")
-        blackmawView:Step(1)
-        check("Festering Grotto next", blackmawView.picture.texture
-            == "Interface\\AddOns\\NaowhForever_DungeonJournal\\Media\\Maps\\BlackmawHold_2"
+        check("Blackmaw Hold: a pin on every level, so all its pictures are offered, opening on its first boss's",
+            blackmawView.dungeon == blackmaw and FloorsOf(blackmawView) == "1,2,3,4,5,6"
+            and blackmawView.picture.texture == "Interface\\AddOns\\NaowhForever_DungeonJournal\\Media\\Maps\\BlackmawHold_2"
             and rawget(blackmawView.floorName, "text") == "Festering Grotto")
+        blackmawView:Step(-1)
+        check("Blackmaw Grove before it", blackmawView.picture.texture
+            == "Interface\\AddOns\\NaowhForever_DungeonJournal\\Media\\Maps\\BlackmawHold_1"
+            and rawget(blackmawView.floorName, "text") == "Blackmaw Grove")
 
         J.OpenDungeonMap(J.Get("AlcazPrison"))
         local alcazView = J.DungeonMap.windowView

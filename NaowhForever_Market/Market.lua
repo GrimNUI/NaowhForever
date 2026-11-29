@@ -15,7 +15,7 @@ local S = ns.UI.ModuleSettings("market", { enabled = F.enabled,
     farmHerbs = true, farmVeins = true, farmSkins = true, farmFish = true, farmLocked = false, farmPlan = false,
     sortRun = "", sortCrafts = "", sortMine = "", sortBuy = "", undercut = "match", undercutPercent = 5, undercutAmount = 100,
     startingBid = false, watchAlerts = true, ledger = F.ledger, ledgerRange = "1m", ledgerView = "summary",
-    ledgerCharacter = "", sortLedger = "", cheapUpgrades = F.cheapUpgrades, upgradesMax = UPGRADES_MAX,
+    ledgerCharacter = "", sortLedger = "", cheapUpgrades = F.cheapUpgrades, upgradesMax = UPGRADES_MAX, sortUpgrades = "",
     ledgerKindSales = "", ledgerKindPurchases = "", ledgerKindOther = "", ledgerKindFailed = "",
     sellQuantityTrade = 0, sellQuantityConsumable = 0, sellQuantityRecipe = 0, sellQuantityOther = 0,
     sellNumberTrade = 20, sellNumberConsumable = 20, sellNumberRecipe = 20, sellNumberOther = 20 })
@@ -25,6 +25,10 @@ local Market = { Settings = S }
 ns.Market = Market
 
 function Market.On()
+    return S.Get("enabled")
+end
+
+function Market.PanelsOn()
     return S.Get("enabled") and not ns.GamepadStandDown()
 end
 

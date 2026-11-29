@@ -106,6 +106,11 @@ quest and creature pages. Do not edit them by hand: change the tool and run it a
   take their place in the chain. Wowhead gives most of Forever's no class, so `classes` sets each from its
   reward, the class's Dungeon Set 2 piece or spec set box. Three have no giver on Wowhead, and it places
   Anthion Harmon on Forever's Eastern Plaguelands already, so `givers` puts those at another version's giver.
+- The game's data keeps some of Season of Discovery's quests, which Forever does not give, and ForeverChanges
+  lists a few: its versions of classic quests of the same name (Jarl Needs a Blade, 81570, beside the classic
+  1203 that "Swamp Eye" Jarl offers) and the Nightmare Incursion Mission dailies. `completo_fixes.json`'s
+  `ungiven` names them, and they are left out of the Quest List, its objective pins, Journeys' quest spots and
+  the BiS List's quests.
 - Holiday quests are in, and taken only while their holiday is on: `D.Events[questID]` lists the holidays that
   give one (the game's Holidays IDs on Forever, from wago.tools), `D.Holidays` names them, and
   `D.FaireSpots[questID]` says where a Darkmoon Faire quest's giver stands for each Faire (Elwynn Forest's, 263,
@@ -197,7 +202,9 @@ quest and creature pages. Do not edit them by hand: change the tool and run it a
   only when one of them changes (`Quests.Stale`, from a quest accepted, turned in or removed, a level, a
   skill or recipe learned, a reputation or the calendar) or a minute has passed (`Quests.Update`). The
   full read takes tens of milliseconds, and the map's pins, the minimap's, every giver you speak to and
-  each search asked for it, so opening the map or changing zone stuttered.
+  each search asked for it, so opening the map or changing zone stuttered. The map's pins skip the read
+  on a map no giver stands on (`Quests.HasGivers`): in a dungeon the map was opened over a minute apart,
+  so every open read it all for no pins.
 - The quests and rares (close to two megabytes once loaded) ship in `NaowhForever_DiscoveryData`, a
   load-on-demand addon. `ns.CompletoQuestData` and `ns.CompletoRareData` start empty with a hook
   that loads it on the first read of any field, so the files here keep the tables they took as they
@@ -282,11 +289,14 @@ quest and creature pages. Do not edit them by hand: change the tool and run it a
 - A battleground quest is in `D.Dungeon` as an instance quest (out of a zone's progress, kept with
   Chains Only), but its giver gets the plain ! and its tooltip line no "Dungeon": it is no dungeon or
   raid.
+- PvP Quests (`mapPvP`, on by default) off leaves every `D.Battleground` quest off the world map and
+  minimap, for a player who is done with a zone but not with its battleground quests.
 - Holding Shift over a giver's pin (world map or minimap) lists, under each quest, its experience, money and
   reputation (`D.Gains`), the instance it is for (`D.Instances`), the breadcrumbs still
   open to you that lead to it (`Q.Breadcrumbs`, `D.Breadcrumb` turned around) and every later step of its
   chain (one version of an `any` step). The experience is Wowhead's, at the quest's level, cut as the game
-  cuts it once you are more than five levels over the quest, and left out at max level; experience buffs
+  cuts it once you are more than five levels over the quest (80% six levels over, 60% seven, then 50% however
+  far over: Forever never cuts it to Classic's 10%), and left out at max level; experience buffs
   are not counted. The tooltip listens for `MODIFIER_STATE_CHANGED` only while a pin
   with more to show is hovered, and redraws as Shift goes down or up.
 - An objective pin is matched to the game's objective by its place among the quest's objectives of its kind:

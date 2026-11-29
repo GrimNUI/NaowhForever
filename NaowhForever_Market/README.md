@@ -5,7 +5,7 @@ exactly as the game draws it. The panel has four tabs, and follows Blizzard's ow
 search your scans for an item, give it a price, and each scan tells you in chat when it is at or under it. Its
 Searches view keeps named lists of searches and the last ones you ran; a click runs one in Blizzard's own Buy tab. With
 Cheap Upgrades on, its Upgrades view lists the gear in your scans that beats what you wear, at or under a price you set,
-biggest upgrade first; a click searches for it. Sell lists your bags most valuable first, puts the
+biggest upgrade first or by required level; a click searches for it. Sell lists your bags most valuable first, puts the
 item in front of you at a price one step under the cheapest listing that is not yours, says how it
 compares, and posts it with the Post button, or with Space (post), S (skip) and Up and Down (the next
 price step) once Post With Keys is on. Under the form it lists the item's listings, cheapest first, with where
@@ -18,7 +18,7 @@ dock The Market's own window in the panel's place; the same tab again or the win
 back. Shift + drag moves the auction house with whatever is docked. Away from it, `/market` (or
 `/nfmarket`) or its key binding open that window, anywhere, with four tabs along the
 bottom: Farm, the zones where your Herbalism and Mining gather the most, a zone's map with every herb
-and vein priced, and a loop through it you can follow by waypoint; Reagents, what each reagent in your
+and vein priced, and a loop through it you can follow by waypoint (click a node to loop only its item); Reagents, what each reagent in your
 bags goes into, in every profession, and whether crafting it beats selling it; Price Graph, any item in
 your scans, found by name or picked from your bags, with its median price each day over two weeks; and
 Ledger, once Record Gold is on, every character's gold over time, what it sold, bought, earned and spent,
@@ -98,6 +98,11 @@ NaowhForever_Market/
 
 ## Why
 
+- With the gamepad interface style on, Blizzard's own gamepad code drives the auction house, bags and mail
+  windows, so what The Market puts on them steps aside (`Market.PanelsOn`): the panel, Full Window, Shift + drag,
+  Bag Worth, Collect Mail and Cheap Upgrades. The rest is on its own window or on no window and still runs
+  (`Market.On`): `/market` with Farm, Reagents, Price Graph and Ledger, tooltip lines, Record Gold, sales, gathering
+  runs and watch alerts.
 - Blizzard's auction house window is left as the game draws it by default. The Market used to cover it with
   its own window, until players said they wanted the game's window and its flow, with The Market's extras
   beside it; others missed the one big window, so Full Window brings it back as a setting, off by default.
@@ -339,7 +344,6 @@ NaowhForever_Market/
   Prices button is on Blizzard's window, and a scan finishing redraws The Market (`ns.MarketRefresh`).
 - Items the client has not loaded have an unknown commodity status; they are asked for and the queue
   is read again when they arrive.
-- It steps aside when the gamepad interface style is on.
 - My Auctions asks for your auctions (`QueryOwnedAuctions`) each time it opens and after each cancel
   (`AUCTION_CANCELED`), then checks one item at a time through the same listings search as Sell, so the
   throttle is never flooded. A commodity is checked once by item ID for all your auctions of it; any
@@ -653,6 +657,8 @@ NaowhForever_Market/
   view says to turn it on.
 - Cheap Upgrades lists the biggest upgrade first, not the most per gold: your price already caps what it costs, and
   per gold a one-copper trinket of a tenth of a percent would top the list.
+- Its Level and Gain labels sort the list by required level (`Upgrades.ByLevel`, highest first, then the biggest
+  upgrade) or by gain; a second click turns it round. The choice is kept in `sortUpgrades`.
 - Its price, `upgradesMax`, is in copper (default 10 gold), set in the view's own box. The list is worked out again
   only when it goes stale: the view shown, the price changed, gear changed (`PLAYER_EQUIPMENT_CHANGED`, registered
   only while the view is shown), a scan's refresh, or item data arriving. Typing filters the last result.
@@ -794,8 +800,10 @@ NaowhForever_Market/
   `StartCommoditiesPurchase` and the head reads Getting the price. The game's quote
   (`COMMODITY_PRICE_UPDATED`) opens the confirm with the total the game quoted, not The Market's sum, and
   the confirm's Buy is the second click, `ConfirmCommoditiesPurchase`. A quote that changes while the
-  confirm is up asks again with the new total. Closing the confirm, leaving Sell or `BUY_TIMEOUT` (15)
-  seconds without an answer calls `CancelCommoditiesPurchase`, as Blizzard's dialog does when it hides.
+  confirm is up asks again with the new total. Closing the confirm, leaving Sell, a refused purchase or
+  `BUY_TIMEOUT` (15) seconds without a quote calls `CancelCommoditiesPurchase`, as Blizzard's dialog does when
+  it hides. A purchase that succeeded, or one confirmed that the game has not yet answered, is never cancelled:
+  the server answers that with "Internal auction error".
 - The game sells a commodity cheapest first, so a row's Buy is for every item listed up to that row's price
   that is not yours (`Listings.Others`), and the tooltip says how many and about how much.
 - With more than one to buy, the row's Buy asks how many first (`ns.PromptText`, filled in with them all),

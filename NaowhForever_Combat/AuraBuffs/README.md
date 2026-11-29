@@ -256,7 +256,11 @@ NaowhForever_Combat/AuraBuffs/
   food eaten (`lastFoodIcon` in the account settings, taken on `UNIT_SPELLCAST_SUCCEEDED` from the bag item
   with that use spell, else the spell's own texture), else Well Fed's. Weapon Enhancement Reminder (off by default) asks for a stone or
   oil (`D.WEAPON_ITEMS`) on each equipped weapon, an off hand only when it is a weapon, alongside a class's own
-  poison or imbue reminder. Its icon is the carried item's, else a Rough Sharpening Stone (`D.WEAPON_ICON_ITEM`),
+  poison or imbue reminder. Each weapon is offered only what it takes (`D.WEAPON_ITEM_KIND`): sharpening stones
+  for axes, swords, daggers and polearms, weightstones for maces, staves and fist weapons (Crustii's fist never
+  took the sharpening stone offered, so the reminder never cleared). With Only If I Carry One, a weapon with nothing
+  carried that fits is skipped. Its icon is the carried item's, else a Rough Sharpening Stone (`D.WEAPON_ICON_ITEM`,
+  or a Rough Weightstone, `D.WEAPON_ICON_BLUNT`, for a blunt weapon),
   and each stone, weightstone and oil shows its classic icon (`D.WEAPON_ICONS`, a texture path per item ID, here and in
   the hover menu) rather than the client's item icon: Naowh asked for classic-looking icons, and the first oil in the
   list has a modern one. The IDs and icon names are Wowhead Forever's (2026-10-14), which match Classic's.
@@ -300,6 +304,9 @@ NaowhForever_Combat/AuraBuffs/
   ren0m could not drink a +4 Minor Agility elixir over a +9 Scroll of Agility II, as the game refuses the weaker
   buff. Only Agility was seen in game; Strength, Intellect, Spirit and Armor are assumed to follow the same rule.
   The amounts are the client's SpellEffect base points (build 1.60.1.70938).
+- An Intellect or Spirit elixir also does not remind while a stronger Arcane Intellect or Divine Spirit is up
+  (the scroll's `raid` family, with `amounts` on `D.RAID`, build 1.60.1.71091): Gingi was asked for an
+  Intellect elixir the game would not let them drink over their Intellect buff.
 - Other Buffs Reminder (`otherBuffs`, off by default) is Robin's ask: Kreeg's Stout Beatdown, the stamina drinks
   (Gordok Green Grog and the Rumsey Rums), Juju Power, Might and Guile, Zanza and the five Blasted Lands items
   (`D.OTHER`). They stack with elixirs, so they are a kind of their own: in the elixir group, Kreeg's would have
@@ -323,6 +330,11 @@ NaowhForever_Combat/AuraBuffs/
   known once its cooldown has been seen running or it was saved for this character before; dropping the
   profession forgets it. While `GetProfessions` returns nothing, or a cooldown reads secret, the saved time is
   kept as it was: clearing it there would lose a recipe that only the saved time says you know.
+- A recipe's cooldown is the profession's, not a spell cooldown: Blizzard's profession window reads it with
+  `C_TradeSkillUI.GetRecipeCooldown`, and a player reported Mooncloth showing ready while on cooldown, so the spell
+  read can be 0. A recipe's cast therefore saves its ready time from its `hours`, and while that recipe's own
+  profession window is open (`TRADE_SKILL_LIST_UPDATE`) its recipe cooldown replaces the saved time; a spell read
+  of 0 otherwise leaves the saved time standing.
 - Each character saves when its cooldowns are ready as `time()` (`professionCooldowns` in the account
   settings, by `ns.CharKey`), so another character's show with Other Characters on, as they were when that one
   was last played. The current character's come from its live cooldowns; a saved time moves only when it is off

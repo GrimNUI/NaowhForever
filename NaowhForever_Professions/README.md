@@ -80,6 +80,10 @@ NaowhForever_Professions/
     EnchantSlot.lua    an Enchanting recipe's item slot: pick the item and Create enchants it, no targeting cursor (P.EnchantSlot)
     Learn.lua          the middle column for an unlearned recipe, and the where-lines Detail also uses (P.Learn)
     Book.lua           the overview's profession cards, on the game's card art (P.Book)
+    BookStandIn.lua    in combat, still pictures of the game's ability buttons on the overview cards
+                       (P.BookStandIn)
+    SkillBar.lua       the Forever skin's skill bar: the game's bar, the profession's moving fill,
+                       gryphons or wyverns (P.SkillBar)
     Window.lua         the window: frame, title, skill bar, rank banner, search, Filter, drawing (P.Window)
     Takeover.lua       showing it over Blizzard's window, docking Blizzard's tabs and cards, dragging, events
     TitleButtons.lua   the feature buttons on its title bar, lined up left of the close button (P.TitleButtons)
@@ -345,13 +349,23 @@ Each layer uses only the ones above it, or reads a later one's table at call tim
   selected art so the open tab still shows. The Unlearn button beside a skill bar is drawn from the
   atlas `Profession-button-red-crossmark` at 20px and full strength; where that atlas is missing it falls back to the red cross of `ReadyCheck-NotReady`, or the button shows nothing.
 - With the overview docked our window holds secure buttons and is protected, so no protected window
-  stays up through combat. `PLAYER_REGEN_DISABLED` fires before the lockdown, while the cards can still
-  move: a docked overview gives them back and hides, and the game's own overview shows until combat
-  ends, when ours comes back. An overview opened in combat is the game's for the same reason. A
-  recipe list holds nothing secure and stays ours in combat.
+  stays up through combat. `PLAYER_REGEN_DISABLED` fires before the lockdown, while the cards can
+  still move: each docked card first gets a still picture of the game's ability buttons on it
+  (`P.BookStandIn`, their icons and words where they sat, dimmed to `STAND_IN_ALPHA` so they read as
+  not clickable), then the real buttons go back to the game's window and ours stays up, unprotected,
+  with the dock queued for `PLAYER_REGEN_ENABLED`, when the pictures go. So the overview keeps our
+  look in combat (with EllesmereUI's modern skin the game's overview looked out of place), but its
+  spells and the unlearn cross cannot be used until combat ends; Gly agreed to this over showing the
+  game's overview. An overview first opened in combat has no pictures, so it is the game's own until
+  combat ends, with its buttons working, and ours again after. So is one that only stands aside once
+  the lockdown has started, when the cards can no longer move.
+  The pictures copy only the buttons' shown regions, never their hover highlight or the unlearn
+  cross, and reuse their pieces. A recipe list holds nothing secure and stays ours in combat.
 - As a guard, the first dock makes a secure state handler of its own (`SecureHandlerStateTemplate` on
   UIParent, `[combat] on; off`) that hides our window if it is still protected once the lockdown starts.
   It only ever hides, and only a protected window, so it never fights our own showing and hiding.
+  The stand-ins rely on `PLAYER_REGEN_DISABLED` running before this driver checks `IsProtected()`.
+  It does in practice; if it ever did not, the window would still be protected and just hide.
   Closing a window still protected in combat makes it transparent instead of hiding it, and
   resizing waits for combat to end, for the same reason. It cannot be dragged in combat either, and a
   drag still going when combat starts ends there.
@@ -362,16 +376,57 @@ Each layer uses only the ones above it, or reads a later one's table at call tim
   card and border; where this client has neither atlas the flat card stays, as it does with the skin
   off. Cards are matched by skill line, which Forever keeps from Classic (Alchemy 171). The client
   cannot look these atlases up by name, so all of them are in the shared `FOREVER_ART_FILES` and drawn
-  from their files.
+  from their files. Both the overview's cards and the recipe window's card are picked by skill line
+  from `P.C.ART_KEYS`; the overview adds `generic-` for the three bottom cards.
+- With the Forever skin the window wears the game's portrait frame (`Parts.ForeverFrame`) over the
+  rock and Naowh's Journeys art (`Parts.ForeverWindowArt`), as the options window does. The logo
+  moves into the portrait and keeps its click to the settings, the profession's name takes the
+  addon's place on the frame's title bar, from the left and `TITLE_NUDGE` clear of the portrait's
+  ring, and the game's red close takes the place of ours, so the title-bar buttons line up left of
+  it. Those buttons are the window's children, so they are raised `ABOVE_CHROME` over the frame's
+  art, which sits `FOREVER_CHROME_LEVEL` over the window.
+- Behind the recipe sits the game's background card for the open profession
+  (`profession-background-card-<profession>-c60`, `CARD_ALPHA` see-through so the text stays easy to
+  read); a profession without one shows none. Like the overview's cards they are in
+  `FOREVER_ART_FILES`. With the skin off the window is as it was.
+- The Forever skill bar is the game's (`profession-progressbar-bg-c60` and `-frame-c60`), on the
+  window and on each overview card. The window's is `SKILL_BAR_W` wide and centered over the recipe
+  area, so a wider window (the order panel) leaves it where it is, with a gryphon (Alliance) or
+  wyvern (Horde) from the action bar at each end; the cards' have none. Its fill is the profession's
+  own flipbook, two columns of 34px frames (`FLIP_FRAME_H`), so the rows are its height over 34
+  (Enchanting's is taller). The bar steps through them itself (an OnUpdate set only while the bar
+  shows and has art) by setting the texture's coordinates inside its own picture: the game's
+  FlipBook animation divides the whole file, and these pictures are cut from larger files, so it
+  flickered through the wrong pieces. The fill is a full-width texture in a frame that clips it at
+  the skill reached, so the picture is cut, never squeezed; the flare sits at the cut, in its own
+  frame clipped to the bar's inside (`FLARE_H`, the fill's height) between the fill and the frame,
+  so at a low skill it is cut at the bar's edge instead of spilling over the border, and it hides on
+  a full bar. Fills, flares and ends are drawn from their files under `naowh:` names: First Aid,
+  Lockpicking and Poisons have only Forever's `-c60` fill, and a name lookup can swap or miss a
+  `-c60` picture. A profession without one keeps a plain gold fill.
+- In the recipe list a category row wears the game's recipe header (`professions-recipe-header-*`:
+  two `HEAD_CAP` ends and a stretched middle), the picked recipe `professions_recipe_active` and the
+  one under the mouse `professions_recipe_hover`. Each is checked first and the flat look stays
+  where this client lacks it. The list has no see-through fill of its own over the window art, and
+  its scroll bar is the game's minimal scroll bar with its step arrows (`Parts.ForeverScrollArrows`,
+  which scroll the list through its own mouse wheel); drawn, its grip is the window lines' bronze,
+  not the accent gold. The search box and the number boxes wear the game's input box
+  (`Parts.ForeverSearch`); `ns.NewEditBox` alone only gives them a rim. The list and the recipe pane
+  have no straight line round them: the background card behind the recipe has its own frame. The
+  difficulty line under a recipe is the game's stat bar (see `Shared/README.md`,
+  `Parts.ThresholdLine`).
 - On the overview the title bar keeps the buttons that need no open profession: Shopping List,
   Crafting Queue, Reagents and Alts show there (each also answers `P.Book.Render`, so they exist when
   the overview is the first thing opened), and Disenchant, Skill-up Plan, Link and TSM hide.
-- Once dragged, Blizzard's window is moved to where ours was put, out of combat only (it holds secure
-  buttons); anchoring it to ours instead would make ours protected. The panel manager places it
-  again whenever any panel opens or closes, so its SetPoint is hooked. EllesmereUI's Shifter puts
+- Once dragged, Blizzard's window is moved to where ours was put, out of combat only (it holds
+  secure buttons); anchoring it to ours instead would make ours protected. The panel manager places
+  it again whenever any panel opens or closes, so its SetPoint is hooked. EllesmereUI's Shifter puts
   ProfessionsFrame back at its own saved spot on every SetPoint, so with the Shifter on that saved
   spot is written too. BlizzMove and MoveAny do the same from their own SetPoint hooks, with nothing
-  to write to, so ours moves it with the widget's own SetPoint from its metatable, which runs no hooks.
+  to write to, so ours moves it with the widget's own SetPoint from its metatable, which runs no
+  hooks. While ours is being dragged it does not follow Blizzard's window: the game can place that
+  window just as a drag starts, and pulling ours back to it then made it jump while it still
+  followed the mouse. Letting go follows again.
 - A trade link reads `trade:<crafter GUID>:<spell>:<skill line>`; only a plain click opens it. Opened
   from a closed window, a link does not always read as linked yet, so the click is remembered. A
   link clicked while Blizzard's window is loaded but closed makes Forever cast every one of your
@@ -552,6 +607,11 @@ Each layer uses only the ones above it, or reads a later one's table at call tim
   Shopping List. Start Queue only selects the next ready entry, and each Craft Next hardware click starts
   one batch because Blizzard does not allow automated profession opening or unattended crafting. The
   window stays open when the profession window closes.
+- The Crafting Queue footer widens Clear and Start to their labels on every render, since a font the
+  game has not loaded yet measures 0 wide when the buttons are made. When Add Missing then has no room
+  between them, as in Russian, it moves to its own row above them.
+- The Crafting Queue window is never narrower than its subtitle: the title bar keeps it to one line, and
+  most translations are longer than the English, so it widens to fit and its smallest width follows.
 - Forever keeps the classic rule that you cannot craft in a shapeshift form ("You are in shapeshift
   form", seen on a druid 2026-11-06), and only secure code may leave a form. So for a druid, Create,
   Create All and the Crafting Queue's Start each get a secure layer whose macro is `/cancelform`; its
@@ -635,9 +695,47 @@ Each layer uses only the ones above it, or reads a later one's table at call tim
   Prices and Buy All at the auction house. A vendor item with no price, built-in or seen, stays on
   the vendor side.
 - When an open merchant sells a vendor-routed Shopping List material, a compact window appears beside it.
-  It is built only while the setting is on and a matching merchant is open. Buying remains click-driven;
-  merchant stack sizes and limited stock are respected, and the close button dismisses it until another
-  merchant opens.
+  It is built only while the setting is on and a matching merchant is open. Buying is click-driven unless
+  Buy Vendor Items Automatically is on; merchant stack sizes and limited stock are respected, and the
+  close button dismisses it until another merchant opens.
+- Buy Vendor Items Automatically (`shoppingVendorAuto`) is off by default. It needs Vendor Items on
+  Shopping List and registers nothing of its own.
+- A real `MERCHANT_SHOW` arms it. The first time that merchant sells something on Buy from Vendor, it buys
+  it as Buy All would. The visit is then spent, whatever the result.
+- Holding Shift as the merchant opens leaves it unarmed for that visit. It spends gold on its own, so
+  there is a way to open a merchant without it. Shift is read once, at `MERCHANT_SHOW`, so letting go
+  later does not arm it.
+- So a refusal (gold for all of it, full bags) is printed once, not on every `MERCHANT_UPDATE`.
+- It buys only on opening. Once the merchant's items have loaded (every `GetMerchantItemID` answers)
+  and nothing bought is on its way, the visit is spent, even when there was nothing to buy. A craft
+  queued later in the visit then waits for the next one, instead of being bought on whatever
+  `MERCHANT_UPDATE` comes next (selling junk, buyback). A merchant whose items have not loaded stays
+  armed for the update that brings them.
+- A total at or above the game's `MERCHANT_HIGH_PRICE_COST` (150 gold, defined in Forever's
+  `MerchantFrame.lua`) is left to Buy All. The game's own merchant asks to confirm from that amount on,
+  so it compares with `>=` too. It says so once in chat.
+- Apply replays `MERCHANT_SHOW` for a merchant already open, with `replay` set, and that never arms it.
+  So changing a setting beside a merchant buys nothing. Turning Vendor Items on Shopping List off spends
+  the visit.
+- It does not ask whether `MerchantFrame` is shown, as QoL's Restock (`NaowhForever_QoL/Loot/Restock.lua`)
+  does not. `MERCHANT_SHOW` can reach this frame before the game's. That check skipped the buy in game
+  whenever no `MERCHANT_UPDATE` followed.
+- Nobody sees the list before it buys, so it takes off what you carry that the list has not counted yet.
+  That is your bags (`R.ItemCount`) less what the list bought (`profShopHave`) and less what the Crafting
+  Queue took from your bags (each craft's `got`). Both are already off the list's need, so taking off all
+  you carry would count them twice and never buy the rest. The bank does not count: a craft needs it in
+  your bags. Buy and Buy All still buy what the list shows.
+- A merchant closed right after buying (Esc) keeps counting the purchase for `CLOSE_SETTLE` seconds.
+  Otherwise it would never reach the list, and the next merchant would buy it again. A merchant opened
+  again in that time waits for it to land, then buys what is still missing.
+- A refusal clears the wait at once: `ERR_INV_FULL`, `ERR_BAG_FULL`, `ERR_ITEM_MAX_COUNT` or
+  `ERR_NOT_ENOUGH_MONEY` (`REFUSALS`). Any other UI error starts an `ERROR_SETTLE` countdown, and the
+  wait ends when nothing lands before it runs out. A spell's error while a purchase lands used to clear
+  it at once, and Buy All could then buy the rest a second time.
+- While such an error is outstanding (`errorPending`), each landing restarts the countdown. It does not
+  cancel it. A Buy All of two items, where one lands and the other failed with an error not in
+  `REFUSALS` (unique, reputation, sold out), still ends the wait, so Buy and Buy All never stay greyed
+  out for the visit. `EndWait` keeps `expected`, so an item that lands later still counts.
 - A vendor material's pin uses the shared waypoint system. Its built-in seller index is generated from
   Wowhead Classic's unlimited-stock inventories and matched to the Forever-adjusted NPC positions already
   in `Shared/Game/Towns.lua`; it has no runtime addon dependency. Merchant visits add to that
