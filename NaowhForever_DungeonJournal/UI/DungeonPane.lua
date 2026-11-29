@@ -142,6 +142,14 @@ end
 
 local stripBosses = {}
 
+local function Inside(shown)
+    local here = J.Current()
+    for i = 1, here and #here or 0 do
+        if here[i] == shown then return true end
+    end
+    return false
+end
+
 local function DrawStrip()
     if not (strip and dungeon) then return end
     wipe(stripBosses)
@@ -153,7 +161,7 @@ local function DrawStrip()
     local box = math.max(FACE_MIN_BOX, math.min(FACE_MAX + FACE_RING * 2,
         math.floor((stripW + FACE_GAP) / cols) - FACE_GAP))
     local rowH = box + FACE_LEVEL_GAP + FACE_LEVEL_H + FACE_ROW_GAP
-    local inside = mapView and mapView.inside
+    local inside = Inside(dungeon)
     for i, boss in ipairs(bosses) do
         local face = faces[i] or NewFace()
         faces[i] = face
@@ -178,8 +186,8 @@ local function DrawStrip()
     end
     for i = n + 1, #faces do faces[i]:Hide() end
     PaintStrip()
-    local height = rows * rowH - FACE_ROW_GAP + ROW_GAP
-    strip:SetHeight(height - ROW_GAP)
+    local height = n > 0 and rows * rowH - FACE_ROW_GAP + ROW_GAP or 0
+    strip:SetHeight(math.max(0, height - ROW_GAP))
     if height ~= stripH then
         stripH = height
         if PlaceMain and mainScroll then PlaceMain() end
@@ -202,6 +210,7 @@ local function PlaceMap(drawing)
     mapView.canvas:SetPoint("TOPLEFT", math.floor((leftW - mapW) / 2) / scale, -top / scale)
     noMap:SetSize(leftW, MapHeight(mapW))
     if rescaled and not drawing and mode == MAP and dungeon and J.Maps[dungeon.key] then mapView:Draw() end
+    return rescaled
 end
 
 local function SizeLeft()
@@ -217,6 +226,10 @@ end
 
 local function IsBoss(row, boss)
     return row.boss == boss
+end
+
+local function IsItem(row, itemID)
+    return row.itemID == itemID
 end
 
 function PlaceMain(height)
@@ -255,8 +268,10 @@ function ShowBoss(boss, scrollTo)
     PaintStrip()
     ShowSide()
     if boss then
-        infoScroll:SetVerticalScroll(0)
-        infoView:DrawBossInfo(boss, dungeon)
+        if boss ~= was then
+            infoScroll:SetVerticalScroll(0)
+            infoView:DrawBossInfo(boss, dungeon)
+        end
     elseif scrollTo and was then
         local row = mainView:Find("boss", IsBoss, was)
         if row then mainView:ScrollToRow(mainScroll, row) end
@@ -306,7 +321,7 @@ local function MapDrawn()
     floorTabs:SetShown(#floors > 1)
     if floorRow ~= (#floors > 1) then
         floorRow = #floors > 1
-        PlaceMap(true)
+        if PlaceMap(true) then return mapView:Draw() end
     end
     floorTabs:SetWidth(named and leftW or math.min(leftW, #floors * NUMBER_W))
     Parts.SetTabs(floorTabs, floorItems)
@@ -485,6 +500,8 @@ function Pane.Show(shown)
         picked = nil
         sideView.openQuest = nil
         if J.Maps[shown.key] then mapView:Open(shown) end
+    elseif picked then
+        infoView:Redraw()
     end
     DrawStrip()
     ShowMode()
@@ -492,6 +509,12 @@ end
 
 function Pane.Pick(boss)
     ShowBoss(boss, true)
+end
+
+function Pane.PickItem(boss, itemID)
+    ShowBoss(boss, true)
+    local row = infoView:Find("item", IsItem, itemID)
+    if row then infoView:ScrollToRow(infoScroll, row) end
 end
 
 function Pane.Redraw()

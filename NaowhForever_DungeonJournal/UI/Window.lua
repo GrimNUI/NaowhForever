@@ -254,7 +254,7 @@ local function GoToItem(itemID, boss)
     if not row then return end
     view:ScrollToRow(scroll, row)
     if not row.boss then return end
-    if J.DungeonPane.shown then return J.DungeonPane.Pick(row.boss) end
+    if J.DungeonPane.shown then return J.DungeonPane.PickItem(row.boss, itemID) end
     if view.pinned ~= row.boss then view:Pin(row.boss) end
 end
 

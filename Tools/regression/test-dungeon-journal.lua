@@ -5770,4 +5770,69 @@ do
     _G.RequestRaidInfo, _G.GetNumSavedInstances = nil, nil
 end
 
+-------------------------------------------------------------------------------
+--  New Layout's dungeon page: an item jump, the portraits' kills, a dungeon with no bosses
+-------------------------------------------------------------------------------
+do
+    local ns, state, S = fixture({ enabled = true })
+    local J = ns.Journal
+    ns.Apply()
+    _G.RequestRaidInfo, _G.GetNumSavedInstances = function() end, function() return 0 end
+    local portraits = rawget(_G, "SetPortraitTextureFromCreatureDisplayID")
+    _G.SetPortraitTextureFromCreatureDisplayID = function() end
+    local function Made(field)
+        for _, frame in ipairs(state.made) do
+            if rawget(frame, field) ~= nil then return frame end
+        end
+    end
+    local function Face(boss)
+        for _, frame in ipairs(state.made) do
+            if rawget(frame, "disc") and rawget(frame, "boss") == boss and frame:IsShown() then return frame end
+        end
+    end
+    local deadmines = J.Get("Deadmines")
+    ns.OpenJournalWindow(deadmines)
+    S.Set("newLayout", true)
+    local infoView = Made("withLoot")
+    local infoScroll = infoView:GetParent()
+    infoScroll.SetVerticalScroll = function(f, y) f.scrolled = y end
+    local listed = Made("lootDense").pools.item
+    local last, item
+    for i = 1, listed.used do
+        local shown = listed[i]
+        if shown.boss and not shown.boss.trash then last, item = shown.boss, shown.itemID end
+    end
+    ns.OpenJournalWindow(deadmines, nil, nil, item)
+    local row = infoView:Find("item", function(r, id) return r.itemID == id end, item)
+    check("an item jump shows its boss's page, scrolled to the item", infoScroll:IsShown() and infoView.boss == last
+        and row and (infoScroll.scrolled or 0) > 0)
+
+    local noMap
+    for _, dungeon in ipairs(J.Dungeons()) do
+        if not noMap and not J.Maps[dungeon.key] and J.HasBosses(dungeon) then noMap = dungeon end
+    end
+    local first = noMap.wings[1].bosses[1]
+    for _, frame in ipairs(state.made) do
+        if rawget(frame, "disc") then frame.SetAlpha = function(f, alpha) f.alpha = alpha end end
+    end
+    local current, thisRun = J.Current, J.Kills.ThisRun
+    J.Current = function() return { noMap } end
+    J.Kills.ThisRun = function(boss) return boss == first end
+    ns.OpenJournalWindow(noMap)
+    local face = Face(first)
+    check("inside a dungeon with no map, its portraits grey the bosses killed this run",
+        face and face.alpha < 1)
+    J.Current, J.Kills.ThisRun = current, thisRun
+
+    local strip, wings = face:GetParent(), noMap.wings
+    noMap.wings = {}
+    ns.OpenJournalWindow(noMap)
+    check("a dungeon with no bosses has no row of portraits", strip.h == 0 and Face(first) == nil)
+    noMap.wings = wings
+
+    S.Set("newLayout", false)
+    _G.SetPortraitTextureFromCreatureDisplayID = portraits
+    _G.RequestRaidInfo, _G.GetNumSavedInstances = nil, nil
+end
+
 print(("test-dungeon-journal: %d checks passed"):format(checks))

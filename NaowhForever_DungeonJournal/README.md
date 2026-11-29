@@ -624,6 +624,8 @@ in the pull request it opens.
   boss alone there instead (quests, loot, abilities), with "< All bosses" to go back, and picking
   it again goes back too. A dungeon opens with no boss picked. The kill log is not on the page:
   the skull counter opens it as the panel beside the window.
+- A jump to an item on the dungeon page (a search, Where It Drops) picks the item's boss and
+  scrolls that boss's page to the item: the loot of every boss is hidden while one is picked.
 - New Layout's paintings and boss faces are the game's Encounter Journal art. Forever has no
   Encounter Journal tables but its client holds the files, so nothing is shipped: the file IDs
   come from retail's JournalInstance and JournalEncounterCreature tables, and only files a Forever
