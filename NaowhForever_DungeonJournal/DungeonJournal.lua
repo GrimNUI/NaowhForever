@@ -14,6 +14,12 @@ local WING_MAPS = {
     [303] = "ScarletMonasteryLibrary",
     [304] = "ScarletMonasteryArmory",
     [305] = "ScarletMonasteryCathedral",
+    [235] = "DireMaulNorth",
+    [236] = "DireMaulWest",
+    [237] = "DireMaulWest",
+    [238] = "DireMaulWest",
+    [239] = "DireMaulEast",
+    [240] = "DireMaulEast",
 }
 local SUBZONES = {
     ["Chamber of Atonement"] = "ScarletMonasteryGraveyard",
@@ -59,8 +65,6 @@ local RECORD_STORES = { "journalRuns", "journalLoot" }
 local TRASH_KEY, PINS_KEY, BIS_KEY = "journalTrash", "journalMapPins", "bisLists"
 local ENTRANCE_KEY = "entrance"
 local MOVED_WING = 1
-
-local FloorHere
 
 local TEXT_TURNED_ON = ns.L("Dungeon Journal turned on. Turn it off in its settings page.")
 local TEXT_ENTRANCE = ns.L(" (entrance)")
@@ -165,6 +169,7 @@ J.RANK = { key = "PvPRank", name = ns.L("PvP Rank"), tab = "pvp", rank = true }
 J.TABS = FACTION_TABS
 J.NotYet = {}
 J.CharacterData = ns.Shared.CharacterData
+J.SPLITS = SPLITS
 
 local ordered, byKey, byEnglish = {}, {}, {}
 local newBosses = {}
@@ -175,10 +180,21 @@ local byZone, byBattleground
 local inFront = {}
 local lastWing = {}
 local EMPTY = {}
+local zoneNamed = {}
 
 local function Localize(dungeon)
     local name = ns.L(dungeon.name)
-    if name == dungeon.name and dungeon.instance then name = GetRealZoneText(dungeon.instance) end
+    local instance = dungeon.instance
+    if name == dungeon.name and instance then
+        local first = zoneNamed[instance]
+        if first == nil then
+            name = GetRealZoneText(instance)
+            zoneNamed[instance] = dungeon
+        elseif first then
+            first.name = first.english
+            zoneNamed[instance] = false
+        end
+    end
     dungeon.name = name
     if dungeon.area then dungeon.zone = C_Map.GetAreaInfo(dungeon.area) end
     local names = J.Names
@@ -378,15 +394,6 @@ function J.Boss(npc)
     if boss then return boss, dungeonOf[boss] end
 end
 
-function FloorHere()
-    local id = C_Map.GetBestMapForUnit("player")
-    local group = id and C_Map.GetMapGroupID and C_Map.GetMapGroupID(id)
-    local members = group and C_Map.GetMapGroupMembersInfo(group)
-    for i = 1, members and #members or 0 do
-        if members[i].mapID == id then return members[i].name end
-    end
-end
-
 local function WingOfEncounters(kills)
     if type(kills) ~= "table" then return end
     for _, dungeon in ipairs(ordered) do
@@ -419,7 +426,7 @@ local function MoveRecords(account, old, into)
             for _, record in pairs(Tables(list)) do
                 if type(record) == "table" and record.dungeon == old then
                     local wing = type(record.wing) == "number" and into[record.wing]
-                    record.dungeon = WingOfEncounters(record.kills) or WingOfBoss(record.boss) or wing or into[1]
+                    record.dungeon = wing or WingOfEncounters(record.kills) or WingOfBoss(record.boss) or into[1]
                     if record.wing then record.wing = MOVED_WING end
                     local trash = record.done and tonumber(record.trash)
                     if totals and trash and trash > (totals[record.dungeon] or 0) then totals[record.dungeon] = trash end
@@ -501,10 +508,8 @@ function J.Current()
     local list = byMap[id] or byName[name]
     if not list or not list[2] then return list end
     local subzone = GetSubZoneText()
-    local floor = FloorHere()
     local key = WING_MAPS[C_Map.GetBestMapForUnit("player")]
         or SUBZONES[J.Names and J.Names.subzones[subzone] or subzone]
-        or floor and SUBZONES[J.Names and J.Names.subzones[floor] or floor]
         or lastWing[id]
     lastWing[id] = key
     if not key or list[1].key == key then return list end

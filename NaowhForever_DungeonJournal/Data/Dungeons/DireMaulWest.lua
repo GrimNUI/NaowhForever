@@ -4,7 +4,7 @@ local ns = _G.NaowhForever
 ns.Journal.AddDungeon("DireMaulWest", {
     name = "Dire Maul - West",
     instance = 429,
-    listedAs = { "Dire Maul - Capital Gardens" },
+    activity = 814,
     zone = "Feralas", area = 357, territory = "Contested",
     entrance = { map = 1444, x = 60.3, y = 30.7 },
     wings = {

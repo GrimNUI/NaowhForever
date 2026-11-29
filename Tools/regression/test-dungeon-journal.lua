@@ -924,7 +924,11 @@ do
     state.instance = { id = 189, name = "Monasterio Escarlata" }
     state.subzone = "El Athenaeum"
     check("Scarlet Monastery's wing by its Spanish subzone", J.Current()[1].key == "ScarletMonasteryLibrary")
-    state.instance, state.subzone = nil, nil
+    state.instance, state.subzone, state.standingOn = { id = 429, name = "La Masacre" }, "Barrio Alabeo", 235
+    check("a Dire Maul wing by the floor's map, whatever its language: North", J.Current()[1].key == "DireMaulNorth")
+    state.standingOn = 238
+    check("and West", J.Current()[1].key == "DireMaulWest")
+    state.instance, state.subzone, state.standingOn = nil, nil, nil
     local vanCleef = J.Boss(639)
     state.account.journalLoot = { [state.guid] = { { id = vanCleef.loot[1], link = "|Hitem:" .. vanCleef.loot[1] .. "|h",
         at = 1, dungeon = "Deadmines", boss = "Edwin VanCleef" } } }
@@ -936,6 +940,30 @@ do
         if row and (rawget(row, "text") or ""):find(names.titles[644], 1, true) then about = rawget(row, "text") end
     end
     check("a boss's title in Spanish, and its kind the game's", about and about:find("Humanoide", 1, true) ~= nil)
+
+    env = { NaowhForever = { LOCALE = "itIT" } }
+    chunk = assert(loadfile("NaowhForever_Locales/itIT.lua"))
+    setfenv(chunk, env)
+    chunk()
+    local italianCatalog = env.NaowhForeverTranslation
+    local italian = {
+        code = "itIT",
+        L = function(text) return italianCatalog[text] or text end,
+        instances = { [189] = "Monastero Scarlatto", [229] = "Bastioni di Roccianera", [429] = "Maglio Infausto" },
+        areas = {},
+    }
+    ns = fixture(nil, nil, italian)
+    local byInstance = {}
+    local apart = true
+    for _, dungeon in ipairs(ns.Journal.Dungeons()) do
+        local seen = dungeon.instance and byInstance[dungeon.instance] or {}
+        if dungeon.instance then byInstance[dungeon.instance] = seen end
+        if seen[dungeon.name] then apart = false end
+        seen[dungeon.name] = true
+    end
+    check("dungeons that share an instance keep apart names when a translation is missing", apart
+        and ns.Journal.Get("ScarletMonasteryGraveyard").name == "Scarlet Monastery - Graveyard")
+    check("Dire Maul's wings in Italian", ns.Journal.Get("DireMaulWest").name == "Maglio Infausto - Ovest")
 
     ns = fixture()
     deadmines = ns.Journal.Get("Deadmines")
@@ -5777,11 +5805,13 @@ do
     local westPin = next(J.Maps.DireMaulWest.pins)
     local north = { dungeon = "DireMaul", wing = 3, kills = { [362] = 50 }, done = 900, trash = 40 }
     local west = { dungeon = "DireMaul", wing = 2, kills = {}, done = 700, trash = 30 }
-    local open = { dungeon = "DireMaul", wing = 1, kills = {}, trash = 55 }
+    local open = { dungeon = "DireMaul", kills = {}, trash = 55 }
+    local crossed = { dungeon = "DireMaul", wing = 2, kills = { [2792] = 10, [350] = 20 }, done = 800, trash = 35 }
+    local partial = { dungeon = "DireMaul", kills = { [350] = 5 } }
     local deadmines = { dungeon = "Deadmines", wing = 1, kills = {}, done = 500, trash = 10 }
     local looted = { dungeon = "DireMaul", boss = "Tendris Warpwood" }
     local account = state.account
-    account.journalRuns = { [state.guid] = { north, west, open, deadmines } }
+    account.journalRuns = { [state.guid] = { north, west, open, crossed, partial, deadmines } }
     account.journalLoot = { me = { looted } }
     account.journalTrash = { DireMaul = 99, Deadmines = 10 }
     account.journalMapPins = { DireMaul = { [westPin] = { 2, 0.5, 0.5 }, entrance = { 1, 0.1, 0.1 } } }
@@ -5792,11 +5822,14 @@ do
     check("a run moves to the wing of the boss it killed", north.dungeon == "DireMaulNorth" and north.wing == 1)
     check("a run with no kills moves by its old wing", west.dungeon == "DireMaulWest" and west.wing == 1)
     check("and one with neither to the first wing", open.dungeon == "DireMaulEast")
+    check("a finished run stays on the wing it finished, whatever else it killed first",
+        crossed.dungeon == "DireMaulWest" and crossed.wing == 1)
+    check("an unfinished run goes by its kills", partial.dungeon == "DireMaulWest")
     check("other dungeons' runs stay", deadmines.dungeon == "Deadmines")
     check("a moved run counts for its wing's best time", J.Runs.BestTime("DireMaulWest", 1) == 700)
     check("loot moves to the wing of its boss", looted.dungeon == "DireMaulWest")
     check("trash totals come from the moved finished runs", account.journalTrash.DireMaulNorth == 40
-        and account.journalTrash.DireMaulWest == 30 and account.journalTrash.DireMaulEast == nil
+        and account.journalTrash.DireMaulWest == 35 and account.journalTrash.DireMaulEast == nil
         and account.journalTrash.DireMaul == nil and account.journalTrash.Deadmines == 10)
     local pins = account.journalMapPins
     check("a moved map pin goes to the wing whose map has it", pins.DireMaulWest[westPin][1] == 2

@@ -286,7 +286,7 @@ J.QuestData = {
         { 7604, "A Binding Contract", 60, "B", false, "Blackrock Depths - starts from a Thorium Brotherhood Contract" },
         { 9015, "The Challenge", 58, "B", "pre", "Dire Maul - Falrin Treeshaper Complete The Instigator's Enchantment first" },
     } },
-    { name = "Dire Maul - East", map = 429, levels = { 54, 59 }, quests = {
+    { name = "Dire Maul - East", map = 429, levels = { 54, 60 }, quests = {
         { 7489, "Lethtendris's Web", 54, "H", true, "Feralas, Camp Mojache - Talo Thornhoof (76.2, 43.8)", 1444, 76.2, 43.8 },
         { 7488, "Lethtendris's Web", 54, "A", true, "Feralas, Feathermoon Stronghold - Latronicus Moonspear (30.4, 46.2)", 1444, 30.4, 46.2 },
         { 7441, "Pusillin and the Elder Azj'Tordin", 54, "B", true, "Feralas, Lariss Pavilion - Azj'Tordin (76.9, 37.4)", 1444, 76.9, 37.4 },
@@ -312,7 +312,7 @@ J.QuestData = {
         { 7506, "The Emerald Dream...", 54, "B", false, "Druid only - Dire Maul, starts from The Emerald Dream", class = "DRUID" },
         { 7631, "Dreadsteed of Xoroth", 60, "B", false, "Warlock only - Burning Steppes, Altar of Storms - Mor'zul Bloodbringer (12.7, 31.6)", 1428, 12.7, 31.6, class = "WARLOCK" },
     } },
-    { name = "Dire Maul - North", map = 429, levels = { 57, 60 }, quests = {
+    { name = "Dire Maul - North", map = 429, levels = { 56, 60 }, quests = {
         { 5525, "Free Knot!", 56, "B", true, "Dire Maul, North - Knot Thimblejack Cannot be completed during Tribute Run unless a party member already has Gordok Shackle Key" },
         { 5518, "The Gordok Ogre Suit", 56, "B", true, "Dire Maul, North - Knot Thimblejack" },
         { 5528, "The Gordok Taste Test", 56, "B", true, "Dire Maul, North - Stomper Kreeg Can only be picked up after completing a Tribute Run" },

@@ -77,8 +77,7 @@ local DUNGEONS = { DEADMINES,
     Dungeon("LowerBlackrockSpire", "Lower Blackrock Spire", 229),
     Dungeon("UpperBlackrockSpire", "Upper Blackrock Spire", 229),
 }
-DUNGEONS[4].listedAs, DUNGEONS[5].listedAs = { "Dire Maul - Warpwood Quarter" }, { "Dire Maul - Capital Gardens" }
-DUNGEONS[5].instance, DUNGEONS[6].instance, DUNGEONS[6].listsInstance = 429, 429, true
+DUNGEONS[4].activity, DUNGEONS[5].activity, DUNGEONS[6].activity = 813, 814, 815
 local BY_KEY = {}
 for _, dungeon in ipairs(DUNGEONS) do BY_KEY[dungeon.key] = dungeon end
 
@@ -168,6 +167,7 @@ local function Fixture(values)
         Get = function(key) return BY_KEY[key] end,
         Dungeons = function() return DUNGEONS end,
         Suggested = function() return DEADMINES end,
+        SPLITS = { DireMaul = { into = { "DireMaulEast", "DireMaulWest", "DireMaulNorth" } } },
         Kills = {
             Counted = function(boss) return boss.encounters ~= nil end,
             Count = function(boss)
@@ -655,6 +655,12 @@ do
     state.Advance(Comms.ANSWERS_WINDOW)
     Comms.OnMessage("1 Q 9 -", "Browser99")
     check("and answered again in the next window", #state.sent == before + Comms.ANSWERS_MAX + 1)
+    state.Advance(Comms.ANSWERS_WINDOW)
+    state.entry = { activityIDs = { 815 } }
+    Comms.OnMessage("1 Q 7 DireMaul", "Old")
+    check("a request for Dire Maul from before the split is answered for your listing's wing",
+        state.sent[#state.sent].target == "Old" and state.sent[#state.sent].text:find(" DireMaulNorth ", 1, true) ~= nil)
+    state.entry = nil
 
     for _ = 1, Comms.SENDER_MAX + 3 do Comms.OnMessage("1 Q 6 -", "Spammer") end
     check("a sender over its cap is dropped", Comms.dropped.flood == 3)
@@ -812,13 +818,14 @@ do
     check("an activity named as the dungeon", Listings.DungeonOf(1) == "Deadmines")
     check("a Scarlet Monastery wing by its name", Listings.DungeonOf(2) == "ScarletMonasteryGraveyard")
     check("a Dire Maul wing by its name", Listings.DungeonOf(3) == "DireMaulEast")
-    ACTIVITIES[12] = { fullName = "Dire Maul - Capital Gardens", mapID = 429 }
-    ACTIVITIES[13] = { fullName = "Dire Maul", mapID = 429 }
     ACTIVITIES[14] = { fullName = "Dire Maul (North)", mapID = 429 }
-    check("a Dire Maul wing by its other name", Listings.DungeonOf(12) == "DireMaulWest")
-    check("Dire Maul alone goes to the wing that lists its instance", Listings.DungeonOf(13) == "DireMaulNorth")
+    ACTIVITIES[813] = { fullName = "Maglio Infausto (Est)", mapID = 429 }
+    ACTIVITIES[814] = { fullName = "Maglio Infausto (Ovest)", mapID = 429 }
+    ACTIVITIES[815] = { fullName = "Maglio Infausto (Nord)", mapID = 429 }
     check("a wing in brackets", Listings.DungeonOf(14) == "DireMaulNorth")
-    ACTIVITIES[12], ACTIVITIES[13], ACTIVITIES[14] = nil, nil, nil
+    check("a Dire Maul wing by its activity, in any language", Listings.DungeonOf(813) == "DireMaulEast"
+        and Listings.DungeonOf(814) == "DireMaulWest" and Listings.DungeonOf(815) == "DireMaulNorth")
+    ACTIVITIES[14], ACTIVITIES[813], ACTIVITIES[814], ACTIVITIES[815] = nil, nil, nil, nil
     check("a shorter name when only one dungeon fits", Listings.DungeonOf(4) == "ExcavationSite")
     check("another name by its instance", Listings.DungeonOf(5) == "SunkenTemple")
     check("an instance two dungeons share is not guessed", Listings.DungeonOf(6) == nil)
