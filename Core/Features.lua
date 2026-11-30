@@ -172,10 +172,12 @@ ns.FEATURES = {
         crafting = false,
         runPanel = true,
         newLayout = true,
+        showBreadcrumbs = false,
     },
     statWeights = {
         enabled = false,
         allSpecs = false,
+        itemPercent = false,
         healerMana = false,
         manaUpgrades = false,
         upgradeMarks = false,

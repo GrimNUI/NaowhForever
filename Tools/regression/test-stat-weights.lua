@@ -35,6 +35,9 @@ local ITEMS = {
     [33] = { "INVTYPE_WAIST", {} },
     [34] = { "INVTYPE_2HWEAPON", { ITEM_MOD_HIT_RATING_SHORT = 10 } },
     [35] = { "INVTYPE_2HWEAPON", {} },
+    [36] = { "INVTYPE_WEAPONMAINHAND", { ITEM_MOD_HIT_RATING_SHORT = 30 } },
+    [37] = { "INVTYPE_HOLDABLE", { ITEM_MOD_HIT_RATING_SHORT = 30, ITEM_MOD_AGILITY_SHORT = 10 } },
+    [38] = { "INVTYPE_HOLDABLE", { ITEM_MOD_HIT_RATING_SHORT = 50 } },
 }
 
 -- A secret number: any arithmetic or comparison on it fails, as in the game.
@@ -68,6 +71,7 @@ local function Fixture(class)
     local env = setmetatable({
         _G = { NaowhForever = ns },
         UnitClass = function() return class, class end,
+        UnitLevel = function() return 60 end,
         -- While state.secret, your stats come back secret, as the game hands them out then.
         UnitStat = function() if state.secret then return SECRET, SECRET end return 50, 50 end,
         UnitAttackSpeed = function()
@@ -144,7 +148,10 @@ local function Fixture(class)
         },
         C_Item = {
             -- Every item armour (class 4, subclass 2); none needs a level.
-            GetItemInfoInstant = function(id) return id, "", "", ITEMS[id] and ITEMS[id][1], 0, 4, 2 end,
+            GetItemInfoInstant = function(id)
+                id = tonumber(id) or tonumber(id:match("item:(%d+)"))
+                return id, "", "", ITEMS[id] and ITEMS[id][1], 0, 4, 2
+            end,
             GetItemInfo = function() return "name", "link", 3, 10, 0 end,
             GetItemStats = function(link)
                 local item = ITEMS[tonumber(link:match("item:(%d+)"))]
@@ -379,7 +386,7 @@ do
     local ns, state = Fixture("WARRIOR")
     local SW = ns.StatWeights
     -- Weigh the stats. Whether a warrior can wear the piece is its own check.
-    ns.ClassCanUse = nil
+    ns.ClassCanWear = nil
     -- No spec on the page. Gloves in the bag against the pair equipped.
     ITEMS[20] = { "INVTYPE_HAND", { ITEM_MOD_STRENGTH_SHORT = 10 } }
     ITEMS[21] = { "INVTYPE_HAND", { ITEM_MOD_STAMINA_SHORT = 40 } }
@@ -482,9 +489,34 @@ do
     check("a ring over the weaker one you wear", SW.Gain(3, 12, weights, power) > 0 and SW.Gain(3, 11, weights, power) < 0)
     local twoHand = SW.Gain(6, 16, weights, power, 17)
     check("a two-hander against both hands", math.abs(twoHand - 100 * (40 - 20 - 7.5) * w.dps / power) < 1e-6)
+    local notified = 0
+    SW.OnChange(function() notified = notified + 1 end)
+    ns.StatWeightSettings.Set("itemPercent", true)
+    check("Percent of Item Replaced tells every upgrade list", notified == 1)
+    check("Percent of Item Replaced: over the gloves you wear",
+        math.abs(SW.Gain(1, 10, weights, power) - 100 * (10 * w.agi - 10 * w.ap) / (10 * w.ap)) < 1e-6)
+    check("and a two-hander over both hands", math.abs(SW.Gain(6, 16, weights, power, 17)
+        - 100 * (40 - 20 - 7.5) / (20 + 7.5)) < 1e-6)
+    check("over nothing worn: your whole character", math.abs(SW.Gain(9, 1, weights, power)
+        - 100 * w.sta / power) < 1e-6)
+    local worn = state.worn
+    state.worn, state.dualWield = { [16] = 7 }, true
+    power = SW.Power(weights)
+    check("the slot it gains most in, not the bigger percent of a smaller base",
+        math.abs(SW.BestGain(14, "item:14", weights, power) - 100 * 15 * w.dps / power) < 1e-6)
+    state.worn, state.dualWield = worn, nil
+    power = SW.Power(weights)
+    ns.StatWeightSettings.Set("itemPercent", false)
     state.worn[17] = nil
     check("an off-hand item beside a one-hander adds its worth", SW.BestGain(11, "item:11", weights, power) ~= nil)
     check("no two-hander held: your bags are not read", state.scans == 0)
+    check("no dual wield: a weaker one-hander is no upgrade for the empty off hand",
+        SW.BestGain(8, "item:8", weights, power) == nil)
+    check("nor for a BiS list's off hand", SW.Gain(8, 17, weights, power) == nil)
+    state.dualWield = true
+    check("with dual wield it is", SW.BestGain(8, "item:8", weights, power) ~= nil)
+    check("and so is the BiS list's", SW.Gain(8, 17, weights, power) > 0)
+    state.dualWield = nil
     state.worn[16] = 6
     check("but costs you the two-hander you hold", SW.BestGain(11, "item:11", weights, power) == nil)
     state.worn[16], state.uncached = 17, { [17] = true }
@@ -536,6 +568,26 @@ do
         and math.abs(gain - 100 * (30 + 14 - 40) * w.dps / power) < 1e-6)
     state.bags, state.dualWield = {}, nil
     BagsChanged()
+    -- The Market's last look at your bank is searched for a partner too, and the line says so.
+    local seen = 1
+    local bank = { [13] = 1 }
+    ns.Market = { Bank = { Items = function() return bank, {}, seen end } }
+    local inBank
+    gain, partner, inBank = SW.BestGain(12, "item:12", weights, power)
+    check("a partner in your bank pairs", math.abs(gain - pair) < 1e-6 and partner == 13 and inBank == true)
+    state.bags = { 13 }
+    BagsChanged()
+    partner, inBank = select(2, SW.BestGain(12, "item:12", weights, power))
+    check("the same item in your bags is named there", partner == "item:13" and inBank == nil)
+    state.bags = {}
+    BagsChanged()
+    check("an off-hand item finds no partner in a bank of off-hand items", SW.BestGain(13, "item:13", weights, power) == nil)
+    bank = { [12] = 1 }
+    check("the bank is not read again until the Market looks again", SW.BestGain(13, "item:13", weights, power) == nil)
+    seen = 2
+    check("then it is", select(2, SW.BestGain(13, "item:13", weights, power)) == 12)
+    ns.Market = nil
+    check("without the Market, only your bags", SW.BestGain(13, "item:13", weights, power) == nil)
     state.worn[16], state.worn[17] = 7, 8
     state.speed, state.offSpeed = 2, 1.5
     check("an enchant's point of weapon damage: a point of dps over the weapon's speed",
@@ -595,11 +647,44 @@ do
     check("secret stats: hit as last read", math.abs(SW.Gain(30, 10, w, SW.Power(w)) - 100 * 2 * w.hit / before) < 1e-6)
     state.secret = false
     state.talentHit = 6
-    check("the Gear Score card's hit: only what counts", SW.CountedHitRating("ITEM_MOD_HIT_RATING_SHORT", 30, w) == 20
-        and SW.CountedHitRating("ITEM_MOD_AGILITY_SHORT", 30, w) == 30)
+    local card = { ITEM_MOD_HIT_RATING_SHORT = 30, ITEM_MOD_AGILITY_SHORT = 30 }
+    SW.CountHit(card, w)
+    check("the Gear Score card's hit: only what counts", card.ITEM_MOD_HIT_RATING_SHORT == 20
+        and card.ITEM_MOD_AGILITY_SHORT == 30)
     local mage = SW.For("frost-mage")
     state.talentSpellHit = 6
-    check("a caster's hit against the 17% spell cap", SW.CountedHitRating("ITEM_MOD_HIT_RATING_SHORT", 150, mage) == 110)
+    card = { ITEM_MOD_HIT_RATING_SHORT = 150 }
+    SW.CountHit(card, mage)
+    check("a caster's hit against the 17% spell cap", card.ITEM_MOD_HIT_RATING_SHORT == 110)
+    card = { ITEM_MOD_HIT_RATING_SHORT = 100, ITEM_MOD_HIT_SPELL_RATING_SHORT = 50 }
+    SW.CountHit(card, mage)
+    check("a caster's hit and spell hit share what is left under the cap",
+        card.ITEM_MOD_HIT_RATING_SHORT == 100 and math.abs(card.ITEM_MOD_HIT_SPELL_RATING_SHORT - 10) < 1e-9)
+    state.talentSpellHit = nil
+    -- Holding a two-hander, a one-hander and the bag partner beside it fill one hit cap.
+    state.worn = { [16] = 35 }
+    state.bags = { 37 }
+    power = SW.Power(w)
+    local gain, partner = SW.BestGain(36, "item:36", w, power)
+    check("a partner's hit past the cap is worth nothing", partner == "item:37"
+        and math.abs(gain - 100 * (2 * w.hit + 10 * w.agi) / power) < 1e-6)
+    local function BagsChanged()
+        for _, watcher in ipairs(state.watchers) do
+            if watcher.events.BAG_UPDATE then watcher.onEvent(watcher, "BAG_UPDATE") end
+        end
+    end
+    state.bags = { 38, 11 }
+    BagsChanged()
+    gain, partner = SW.BestGain(36, "item:36", w, power)
+    check("the best partner adds nothing past the cap: the next one", partner == "item:11"
+        and math.abs(gain - 100 * (2 * w.hit + 5 * w.agi) / power) < 1e-6)
+    state.bags = {}
+    BagsChanged()
+    gain, partner = SW.BestGain(36, "item:36", w, power)
+    check("no partner: the one-hander alone", partner == nil and math.abs(gain - 100 * 2 * w.hit / power) < 1e-6)
+    local view = io.open("NaowhForever_BiS/BiS/View/View.lua"):read("*a")
+    check("the BiS List and its Gear Score card redraw on a talent change",
+        view:match("local EVENTS = {[^}]-\"TRAIT_CONFIG_UPDATED\"") ~= nil)
 end
 do
     local ns, state = Fixture("HUNTER")
@@ -653,14 +738,13 @@ do
     check("a comparison tooltip, which has no GetItem: no error, weighed by its ID", #shopping.lines == 1)
     -- The BiS List's class rules: what your class does not wear is no upgrade.
     local asked
-    ns.ClassCanUse = function(class, item) asked = class .. " " .. item[1] .. " " .. item[2]; return false end
-    check("nor on gear your class does not wear, by the BiS List's rules", #Lines(1) == 0
-        and asked == "ROGUE 4 2")
+    ns.ClassCanWear = function(class, item, level) asked = class .. " " .. item[1] .. " " .. item[2] .. " " .. level; return false end
+    check("nor on gear your class cannot wear", #Lines(1) == 0 and asked:find("^ROGUE 4 2 %d+$"))
     ITEMS[1][1] = "INVTYPE_CLOAK"
     Lines(1)
-    check("a cloak asked as anyone's, not as cloth", asked == "ROGUE 4 0")
+    check("a cloak asked as anyone's, not as cloth", asked:find("^ROGUE 4 0 "))
     ITEMS[1][1] = "INVTYPE_HAND"
-    ns.ClassCanUse = nil
+    ns.ClassCanWear = nil
     check("only your spec's line by default", #Lines(1) == 1)
     S.Set("allSpecs", true)
     lines = Lines(1)
@@ -853,9 +937,19 @@ do
     row.box:ClearFocus()
     Flush()
     check("left at 0, it drops off again", not Shown(1):find("Intellect", 1, true))
+    check("on your own spec, no link to switch", not window.use.shown)
     window.specs.onPick("combat-rogue")
     check("another spec's weights a click away", window.specs.picked == "combat-rogue"
-        and window.sample.text:find("Combat", 1, true) and window.note.text.text:find("^Default"))
+        and window.note.text.text:find("^Default"))
+    check("and it says the tooltips still use yours, with a link to use this one",
+        window.sample.text:find("Tooltips use Assassination", 1, true) and window.use.shown
+        and window.use.text == "Use Combat")
+    window.use.onClick()
+    Flush()
+    check("the link makes it your spec, and the tooltip line comes back", SW.ActiveSpec() == "combat-rogue"
+        and not window.use.shown and window.sample.text:find("+9% upgrade", 1, true))
+    SW.PickSpec(nil)
+    Flush()
     window.specs.onPick("assassination-rogue")
     -- With a BiS list: its best upgrades by these weights, and the sample line on the best.
     ns.BiS = { On = function() return true end, Lists = {
@@ -949,7 +1043,7 @@ do
     env.UnitLevel = function() return 60 end
     env.GetManaRegenFromSpirit = function() return 10, 1.5 end
     -- Every item here is leather; whether a priest can wear it is its own check.
-    ns.ClassCanUse = nil
+    ns.ClassCanWear = nil
     SW.PickSpec("holy-priest")
     S.Set("enabled", true)
     local OnItem = state.postCalls[1]
@@ -975,6 +1069,26 @@ do
     check("nothing for an item with no mana", not table.concat(Lines(1), " "):find("mana", 1, true))
     SW.PickSpec("shadow-priest")
     check("not for a damage spec", not table.concat(Lines(10), " "):find("mana", 1, true))
+end
+
+-------------------------------------------------------------------------------
+--  What a class can wear, for upgrades: any armor up to its heaviest at its level, not only the
+--  armor the BiS List keeps it to (a druid healing in cloth still sees its upgrades)
+-------------------------------------------------------------------------------
+do
+    local ns = Fixture("DRUID")
+    local Wear = ns.Shared.Items.ClassCanWear
+    local function Armor(sub) return { 4, sub, nil, 1 } end
+    check("a druid can wear cloth and leather", Wear("DRUID", Armor(1), 30) and Wear("DRUID", Armor(2), 30))
+    check("but not mail", not Wear("DRUID", Armor(3), 60))
+    check("a hunter wears mail from 40, not before", not Wear("HUNTER", Armor(3), 39) and Wear("HUNTER", Armor(3), 40)
+        and Wear("HUNTER", Armor(1), 39))
+    check("a warrior wears plate from 40", not Wear("WARRIOR", Armor(4), 39) and Wear("WARRIOR", Armor(4), 40))
+    check("a mage only cloth", Wear("MAGE", Armor(1), 60) and not Wear("MAGE", Armor(2), 60))
+    check("shields and relics keep the class rules", not Wear("DRUID", Armor(6), 60) and Wear("DRUID", Armor(8), 60)
+        and not Wear("PALADIN", Armor(8), 60) and Wear("PALADIN", Armor(6), 60))
+    check("a cloak or necklace is anyone's", Wear("WARRIOR", Armor(0), 10))
+    check("weapons as before", Wear("DRUID", { 2, 10, nil, 1 }, 10) and not Wear("DRUID", { 2, 7, nil, 1 }, 60))
 end
 
 print(("test-stat-weights: %d checks passed"):format(checks))

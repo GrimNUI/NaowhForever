@@ -60,6 +60,8 @@ local TEXT_FOR = ns.L("For")
 local TEXT_EVERYONE = ns.L("everyone")
 local TEXT_STARTS = ns.L("Starts")
 local TEXT_CHAIN = ns.L("Chain")
+local TEXT_LEADS_TO = ns.L("Leads to")
+local TEXT_OPTIONAL = ns.L(" (optional breadcrumb)")
 local TEXT_AFTER, TEXT_THEN = ns.L("after "), ns.L("then ")
 local TEXT_STEP_OF = ns.L("step %d of %d")
 local TEXT_SHARING = ns.L("Sharing")
@@ -211,6 +213,7 @@ local function DetailLines(entry)
     Fact(TEXT_FOR, ForWhom(quest))
     local where = quest[QUEST.WHERE]
     if where and where ~= "" then Fact(TEXT_STARTS, Plain(where)) end
+    if quest.to then Fact(TEXT_LEADS_TO, Quests.StepName(quest.to) .. ns.Color("muted", TEXT_OPTIONAL)) end
     ChainFact(quest)
     local shareable = quest[QUEST.SHAREABLE]
     if shareable == true then
@@ -543,8 +546,10 @@ local function SetTitle(row, entry, width, compact, tight)
     end
     row.title:SetText(name)
     row.where:SetWidth(compact and row:GetWidth() - left or width)
-    row.where:SetText(Plain(entry.where))
-    row.where:SetShown(not tight)
+    local where = Plain(entry.where)
+    if entry.inLog then where = tight and StatusText(entry) or StatusText(entry) .. TEXT_SPACER .. where end
+    row.where:SetText(where)
+    row.where:SetShown(not tight or entry.inLog)
     row.name:SetSize(math.max(1, math.min(math.ceil(row.title:GetStringWidth()), width)),
         math.ceil(row.title:GetStringHeight()) + NAME_PAD)
 end
@@ -597,7 +602,7 @@ Kinds.quest = {
         local width = row:GetWidth() - TITLE_LEFT - RIGHT_W - GAP * 2 - row.spill
         SetTitle(row, entry, width, compact, tight)
         local height = QUEST_TOP + math.ceil(row.title:GetStringHeight()) + QUEST_BOTTOM
-        if not tight then height = height + QUEST_LINE_GAP + math.ceil(row.where:GetStringHeight()) end
+        if row.where:IsShown() then height = height + QUEST_LINE_GAP + math.ceil(row.where:GetStringHeight()) end
         PlaceIcons(row, compact)
         return height
     end,

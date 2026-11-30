@@ -10,6 +10,7 @@ local TIER_TITLE = "|cff%02x%02x%02x(%d)|r %s"
 local COLOR_MAX = 255
 local TEXT_MAP = ns.L("map ")
 local TEXT_COORDS = "(%.1f, %.1f)"
+local TEXT_OR = ns.L(" or ")
 
 local Library = {}
 ns.Library = Library
@@ -104,10 +105,21 @@ function Library.Librarian()
     return ns.LibraryTurnIns[C.TURN_IN][Library.Side()]
 end
 
+function Library.GoalTrainer()
+    local goal = Library.NextGoal()
+    return goal and goal.turnIn and Library.TurnIn(goal)
+end
+
+function Library.HandInTo()
+    local librarian, trainer = Library.Librarian(), Library.GoalTrainer()
+    if not trainer then return librarian.name, librarian.place end
+    return librarian.name .. TEXT_OR .. trainer.name, librarian.place
+end
+
 function Library.Progress()
     local done, total = 0, 0
     for _, book in ipairs(ns.LibraryBooks) do
-        if book.turnIn == C.TURN_IN and Library.ForMe(book) then
+        if Library.ForMe(book) then
             total = total + 1
             if Library.Done(book) then done = done + 1 end
         end

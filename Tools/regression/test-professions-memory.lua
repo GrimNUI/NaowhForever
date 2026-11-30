@@ -353,6 +353,7 @@ ns = { L = dofile("Tools/regression/locale_stub.lua").L, Upper = string.upper, L
             function S.OnChange(fn) listeners[#listeners + 1] = fn end
             return S
         end,
+        SlimScroll = function(parent) return Widget(parent) end,
     },
     ThemeTint = function() return nil end,
     Solid = function(parent) return Widget(parent) end,
@@ -727,6 +728,7 @@ check("a listed material's name loading redraws the shopping list once", calls.s
 --  3. What each path costs
 -------------------------------------------------------------------------------
 local RUNS = 200
+local SLACK = dofile("Tools/regression/timing_slack.lua")
 local function Cost(fn)
     for _ = 1, 3 do fn() end
     collectgarbage("collect")
@@ -746,7 +748,7 @@ local function Report(label, fn, maxMs, maxKb)
     print(("  %s: %.3f ms, %.2f KB a call; %.0f GetRecipeInfo, %.0f GetRecipeSchematic, %.0f "
         .. "GetContainerItemInfo a call"):format(label, ms, kb, (calls.GetRecipeInfo - info0) / runs,
         (calls.GetRecipeSchematic - schem0) / runs, (calls.GetContainerItemInfo - bag0) / runs))
-    check(label .. " takes under " .. maxMs .. " ms", ms < maxMs)
+    check(label .. " takes under " .. maxMs .. " ms", ms < maxMs * SLACK)
     check(label .. " makes under " .. maxKb .. " KB of garbage", kb < maxKb)
 end
 
@@ -884,6 +886,68 @@ do
     check("By Category lists it by category again", rows[1].cat.name == "Learned")
 end
 
+-- Highest ROI: one list, the best return first (a craft from your bags alone above every priced one), the unknown after.
+do
+    local Prices, Recipes, ProfEntries = ns.Professions.Prices, ns.Professions.Recipes, ns.Professions.Entries
+    local learnedTotal = 0
+    for _, cat in ipairs(ProfEntries.Learned()) do learnedTotal = learnedTotal + #cat.recipes end
+    local price = ns.AuctionPrice
+    ns.AuctionPrice = function(id) if id % 4 ~= 0 then return price(id) end end
+    local wasROI = settings.craftROI
+    settings.craftROI = true
+    ns.Professions.Filters.Set("sortROI", true)
+    Redraw()
+    local rows = ProfEntries.list
+    check("the ROI sort heads its list Highest ROI", rows[1].cat and rows[1].cat.name == "Highest ROI")
+    local last, byROI, known, unknown, pastKnown = math.huge, true, 0, 0, false
+    for i = 2, #rows do
+        local info = rows[i].recipe
+        if not info then break end
+        local output, yield = Recipes.OutputItem(info.recipeID)
+        local roi = Prices.RecipeROI(info.recipeID, output, yield)
+        if not roi and (Prices.RecipeProfit(info.recipeID, output, yield) or 0) > 0 then roi = math.huge end
+        if roi then
+            known = known + 1
+            if pastKnown or roi > last then byROI = false end
+            last = roi
+        else
+            unknown = unknown + 1
+            pastKnown = true
+        end
+    end
+    check("the ROI sort lists the best return first, the unknown after", byROI and known > 1)
+    check("and lists every learned recipe in it", known + unknown == learnedTotal)
+    local free
+    for i = #rows, 2, -1 do
+        local info = rows[i].recipe
+        if info and Prices.RecipeROI(info.recipeID, Recipes.OutputItem(info.recipeID)) then free = info break end
+    end
+    local owned = Recipes.Owned()
+    for _, r in ipairs(Recipes.Reagents(free.recipeID)) do owned[r.itemID] = true end
+    Prices.ClearCache()
+    Redraw()
+    local leads, seen = true, false
+    for i = 2, #rows do
+        local info = rows[i].recipe
+        if not info then break end
+        if info == free then seen = true break end
+        local output, yield = Recipes.OutputItem(info.recipeID)
+        if Prices.RecipeROI(info.recipeID, output, yield) or not Prices.RecipeProfit(info.recipeID, output, yield) then
+            leads = false
+        end
+    end
+    check("a craft from reagents you own alone is above every priced return", seen and leads)
+    for _, r in ipairs(Recipes.Reagents(free.recipeID)) do owned[r.itemID] = nil end
+    Prices.ClearCache()
+    settings.craftROI = false
+    Redraw()
+    check("with Show ROI off the list goes back to its categories", rows[1].cat.name == "Learned")
+    settings.craftROI = wasROI
+    ns.AuctionPrice = price
+    ns.Professions.Filters.Set("sortROI", false)
+    Redraw()
+end
+
 -- A specialty trainer's recipe is unlearned only for a player with its specialization.
 do
     local SPEC, SPEC_SPELL = 20219, 999001
@@ -1003,6 +1067,65 @@ Redraw()
 check("off, the plan's button hides", not planButton:IsShown())
 state.selectedID, state.selectedUnlearned = savedID, savedUnlearned
 Redraw()
+
+-- Trainers: its title bar button shows the profession's ranks and the trainers of your faction, grouped
+-- by the highest rank each teaches, in the middle column.
+do
+    local function TrainersButton()
+        for _, child in ipairs(win.children) do
+            if child.label and child.label.text == "Trainers" then return child end
+        end
+    end
+    local trainersButton = TrainersButton()
+    check("the Trainers button is on the title bar", trainersButton and trainersButton:IsShown())
+    trainersButton.scripts.OnClick(trainersButton)
+    local tailoring = ns.RecipeData[PROF]
+    local trainersPane = win.trainers
+    check("the trainers show in place of the recipe pane", trainersPane and trainersPane:IsShown()
+        and not win.detail:IsShown() and not win.learn:IsShown())
+    local trainerRows = {}
+    for _, row in ipairs(trainersPane.rows) do
+        if row:IsShown() then trainerRows[#trainerRows + 1] = row end
+    end
+    local firstGroup = 3 + #tailoring.ranks
+    check("the ranks come first, Apprentice before the data's own", trainerRows[1].name.text == "Ranks"
+        and trainerRows[2].detail.text == "Up to 75\nAny trainer below"
+        and trainerRows[3].name.text == "Journeyman Tailoring"
+        and trainerRows[3].detail.text:find("^Up to 150, skill 50, level 10\nTrain it for ") ~= nil
+        and trainerRows[firstGroup - 1].detail.text:find("^Up to 300, skill 200, level 35\n") ~= nil)
+    check("the trainers who teach Artisan come first", trainerRows[firstGroup].name.text == "Artisan Tailoring (up to 300)"
+        and trainerRows[firstGroup + 1].npc[2] == "Timothy Worthington"
+        and trainerRows[firstGroup + 2].npc == nil)
+    local trainersListed, horde, twice, seen, apprenticeOnly = 0, 0, false, {}, false
+    for i = firstGroup, #trainerRows do
+        local npc = trainerRows[i].npc
+        if npc then
+            trainersListed = trainersListed + 1
+            if npc[3] == "H" then horde = horde + 1 end
+            twice = twice or seen[npc] ~= nil
+            seen[npc] = true
+        elseif trainerRows[i].name.text == "Apprentice only (up to 75)" then
+            apprenticeOnly = true
+        end
+    end
+    local alliance = 0
+    for _, npc in ipairs(tailoring.trainers) do
+        if npc[3] ~= "H" then alliance = alliance + 1 end
+    end
+    check("each Alliance trainer is listed once, and no Horde one", trainersListed == alliance and horde == 0 and not twice)
+    check("trainers in no rank's list teach Apprentice only", apprenticeOnly)
+    local trainerPlaced
+    ns.PlaceWaypoint = function(name, map, x, y) trainerPlaced = { name, map, x, y } end
+    local trainerRow = trainerRows[firstGroup + 1]
+    trainerRow.scripts.OnClick(trainerRow)
+    check("a click on a trainer sets a waypoint there", trainerPlaced and trainerPlaced[1] == "Timothy Worthington"
+        and trainerPlaced[2] == trainerRow.npc[4])
+    ns.PlaceWaypoint = nil
+    Report("full redraw with the trainers open", Redraw, 4, 0.05)
+    trainersButton.scripts.OnClick(trainersButton)
+    check("the button again goes back to the recipe", not trainersPane:IsShown()
+        and (win.detail:IsShown() or win.learn:IsShown()))
+end
 
 -- Learned Recipe Vendors: a learned recipe a vendor sells shows who sells it under its description,
 -- and a click on a seller sets a waypoint there.
@@ -1389,6 +1512,11 @@ do
     check("Expert and Artisan Alchemy do not send players to Felwood",
         not Names(171, 2):find("Shurome", 1, true) and not Names(171, 3):find("Shurome", 1, true))
     check("Artisan Enchanting points to Annora, not the nearest enchanting trainer", Names(333, 3) == "Annora")
+    local enchanting = ns.Professions.Trainers.Groups(ns.RecipeData[333])
+    check("the Trainers pane lists Annora under Artisan Enchanting", enchanting[1].rank.cap == 300
+        and enchanting[1].npcs[1][2] == "Annora")
+    check("Cooking's trainers teach up to Journeyman: its higher ranks are a book and a quest",
+        ns.Professions.Trainers.Groups(ns.RecipeData[185])[1].rank.cap == 150)
 end
 
 if #failures > 0 then

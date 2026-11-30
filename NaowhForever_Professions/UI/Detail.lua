@@ -107,11 +107,22 @@ local function AddRequirements(recipeID)
     return unmet
 end
 
+-- The made item's Use: text, as its own tooltip shows it. The recipe's text can be wrong where the
+-- item's is right: Instant Poison IV's recipe says 1,800 charges (its 30 minutes in seconds), the item 130.
+local function UseText(output)
+    if not output then return nil end
+    local okSpell, _, spellID = pcall(C_Item.GetItemSpell, output)
+    if not (okSpell and spellID) then return nil end
+    local okDesc, text = pcall(C_Spell.GetSpellDescription, spellID)
+    return okDesc and text ~= "" and text or nil
+end
+
 local function Describe(info, output, made)
     local d = win.detail
     local ok, desc = pcall(C_TradeSkillUI.GetRecipeDescription, info.recipeID, EMPTY)
+    desc = ok and desc or ""
     wipe(lines)
-    lines[1] = ok and desc or ""
+    lines[1] = desc ~= "" and UseText(output) or desc
     local unmet = AddRequirements(info.recipeID)
     local cooldown = Cooldown(info.recipeID)
     if not W.linked and cooldown then
@@ -214,6 +225,8 @@ end
 function Detail.Render()
     local d = win.detail
     if ns.ShoppingListRender then ns.ShoppingListRender(nil) end
+    if W.trainersOpen and P.TrainersView.Render() then return end
+    if win.trainers then win.trainers:Hide() end
     if W.planOpen and P.SkillUpPlanView.Render() then return end
     if win.plan then win.plan:Hide() end
     if W.selectedUnlearned then return ShowLearn() end
@@ -228,6 +241,7 @@ function Detail.Render()
     local unmet = Describe(info, output, made)
     local sold = FillSold(info)
     local slot = P.EnchantSlot.Render(info, sold)
+    if P.SyncBlizzardCreate then P.SyncBlizzardCreate() end
     d.reagentsLabel:ClearAllPoints()
     d.reagentsLabel:SetPoint("TOPLEFT", d.desc, "BOTTOMLEFT", 0, -REAGENTS_GAP - sold - slot)
     if W.orders then return P.OrderPanel.RenderDetail(info) end

@@ -8,13 +8,18 @@ scales on the BiS List's title bar), and only their changes are kept, for the ac
   BiS and on Run Next use these weights (yours where you changed them).
 - **On (Upgrades on Tooltips):** a line on the tooltip of gear that is an upgrade for your spec,
   in its name: "Fire: (arrow) +9% upgrade", and under it what the item is weighed against.
-  Nothing on gear that is not one. A ring or trinket is weighed against the weaker of the two
+  Nothing on gear that is not one, nor on gear you cannot wear (any armor up to your class's heaviest
+  at your level counts: a druid's cloth does, mail does not; `Items.ClassCanWear`). A ring or trinket is weighed against the weaker of the two
   you wear, a two-hander against both hands. While you hold a two-hander, a one-hander or an
   off-hand item is weighed with the best item in your bags for the other hand, and the line
-  names it: "+4% upgrade (dot) Combat (dot) with Thrash Blade".
+  names it: "+4% upgrade (dot) Combat (dot) with Thrash Blade". With the Market's Include Bank on,
+  your bank as last seen is searched too: "with Thrash Blade in your bank".
 - **On (All Specs on Tooltips):** that line for each of your class's specs, each by its own weights:
   yours first (with its mana line), then every other spec the item is an upgrade for, in the class's
   order. Upgrade Marks and the BiS List stay on your spec.
+- **On (Percent of Item Replaced):** every upgrade percent (tooltips, Upgrade Marks, the BiS List, the
+  Dungeon Journal, the Market) is the gain over what the item replaced is worth, not over your whole
+  character, so the numbers read bigger. Where nothing is worn, it stays the whole-character percent.
 - **On (Upgrade Marks):** the arrow and percent on the item itself, no hover needed: quest rewards
   (at the quest giver and in the quest log and map), merchants, the loot window, loot rolls and the
   auction house's browse list. Among two or more reward choices, a gold coin marks the one that
@@ -31,7 +36,8 @@ per class, its three trees as the talent tree's groups, read as its own talent f
 them), or the one you pick. Each character keeps its own pick.
 
 The switch and your spec are a card on the BiS List's settings page. The window has a switch
-between your class's specs and a sample of the tooltip line; on the left only the stats the spec
+between your class's specs and a sample of the tooltip line (on a spec that is not yours, which spec the
+tooltips use instead, and a link to make the one shown yours); on the left only the stats the spec
 uses, each a bar (how much it counts next to the others) and a number to type over, percents
 and weapon dps under their own title, a changed one marked with its own reset. 0 takes a stat
 off; Add a stat puts one on at 0 for your number. On the right, your BiS list's best upgrades
@@ -115,8 +121,9 @@ StatWeights/
   speeds from just before; they are forgotten when your gear or level changes, so no gain is shown
   from numbers that no longer hold.
 - Under `MIN_GAIN` (half a percent) is no upgrade. A ring or trinket is weighed against the weaker of
-  the two you wear, a two-hander against both hands. The game files a cloak under cloth; everyone
-  wears one, so its subclass is read as 0 for the class rules.
+  the two you wear, a two-hander against both hands. A weapon is weighed in the off hand only when
+  `CanDualWield`. The game files a cloak under cloth; everyone wears one, so its subclass is read as
+  0 for the class rules.
 - An item for one hand costs you the two-hander you hold, so it is weighed with a partner for the
   other hand: the best in your bags that your class can use, and for a weapon in the off hand only
   when `CanDualWield`. Both hands' best and next best (for when the item hovered is itself the best)
@@ -126,7 +133,26 @@ StatWeights/
   pass. A pass that met an item the game had no data for yet listens for `GET_ITEM_INFO_RECEIVED`
   once, so the pass is made again when it arrives. A partner is always an item you have: two new
   items offered together do not pair with each other, and a second copy of the item hovered is not
-  its partner.
+  its partner. The pair's hit is counted against one cap together (the partner in the off hand sets the
+  dual-wield cap). Partners are ranked by their own worth, so when the best adds nothing past the cap
+  the next best is tried, and one that adds no more than `SAME` is left off the line.
+- The bank can be read only while it is open, so a bank partner comes from the Market's copy of it
+  (`Market.Bank.Items`), read only when the Market is loaded and its Include Bank is on; without it
+  only your bags count. That copy has item IDs alone, so a random-stat item there is weighed without
+  its suffix. A copy of the same item in your bags is named there, not in the bank. The pass is made
+  again when the Market looks at the bank again (`Items`' third value counts its looks), as well as
+  after the bag events.
+- Percent of Item Replaced divides by the worth of what leaves (both hands for a two-hander, the
+  two-hander for an item paired with a partner); with nothing worn there is nothing to divide by, so
+  the whole-character percent stands. Turning it on or off is a weights change (`SW.Notify`), so every
+  list of upgrades is weighed again. `SW.Gain` returns the base it divided by, so `SW.BestGain` picks the
+  slot that gains the most worth, not the bigger percent of a smaller base, and the BiS List's Run Next
+  adds up whole-character gains (`B.Upgrades.Read`'s second table), never percents of different items.
+- The Gear Score card's hit and spell hit rating are counted with `SW.CountHit`: a caster's hit rating
+  first, then spell hit rating in what is left under the 17% cap, so the two never count the same
+  headroom twice. The BiS List (and the card with it) redraws on `TRAIT_CONFIG_UPDATED`, since talent hit
+  moves the cap's headroom; the card is repainted on every redraw, and the model dressed again only
+  when your gear or picks change.
 - The comparison tooltips beside an item's (what you wear) have no `GetItem` on this client: those go
   by the ID. An item's own link is read where there is one, for its random stats.
 - A simulator's export is WoWSims' EP export: `( <tool>: v1: "Name": Class=Rogue, Agility=2.1, ... )`.

@@ -710,17 +710,24 @@ NaowhForever_QoL/
   turned on, it would change nothing. `PriceShare.lua` loads before `AuctionPrices.lua` so the row's card
   can name that function.
 - TSM Prices (`ahTsm`, off) makes `ns.AuctionPrice` ask TradeSkillMaster first, through its public
-  `TSM_API.GetCustomPriceValue` with `dbminbuyout` (the source Bag Space and the Loot Feed already read), and fall
-  back to the scans and Naowh's prices for an item TSM has no price for. Every single-item price goes through
+  `TSM_API.GetCustomPriceValue` with `dbminbuyout` (the source Bag Space and the Loot Feed already read), then
+  `dbmarket` for an item TSM has seen but has no current listing of, and fall back to the scans and Naowh's prices for an item TSM has no price for. Every single-item price goes through
   `ns.AuctionPrice`, so tooltips, The Market and Professions follow it. `ns.AuctionPriceList` stays our own
   data: the price history records it, other addons are answered from it, and TSM has no call for a whole list.
   A TSM price has no age, so the tooltip line reads "each, TSM". The row is unavailable without TSM loaded.
 - Auctionator Prices (`ahAuctionator`, off) does the same through Auctionator's public
-  `Auctionator.API.v1.GetAuctionPriceByItemID`, asked after TSM and before our scans, so a player who scans with
+  `Auctionator.API.v1.GetAuctionPriceByItemID`, asked after TSM (see Prices From) and before our scans, so a player who scans with
   Auctionator needs no scan of ours. It asks only while the Auctionator addon is loaded: Prices for Other Addons
   sets `_G.Auctionator` to our own stand-in when Auctionator is not installed, and that stand-in answers from
-  `ns.AuctionPrice`. The tooltip line reads "each, Auctionator". The first Auctionator price asked registers once
-  with `RegisterForDBUpdate`, and each update refreshes Professions and The Market while the setting is on.
+  `ns.AuctionPrice`. The tooltip line reads "each, Auctionator". The first Auctionator price asked, or the auction
+  house opening, registers once with `RegisterForDBUpdate`, and each update refreshes Professions and The Market
+  while the setting is on.
+- Prices From (`ahSource`, `tsm`) orders the two when both are on: TSM First is how it always worked, Auctionator
+  First swaps them. Auto puts Auctionator first for an hour after its last scan of this house and TSM first
+  otherwise. Neither addon's public API says when it last scanned: Auctionator's age is whole days per item
+  and TSM_API has none, so the time is when Auctionator's `RegisterForDBUpdate` last fired (its full scan
+  finishing or a search's prices processed), kept per house in `account.ahAuctionatorAt`. Auto does not
+  redraw when that hour runs out; the next redraw picks TSM.
 - Scan on Opening waits for Blizzard's window on screen (`ns.AuctionHouseShown`). TradeSkillMaster opens its own
   window instead and keeps Blizzard's hidden or shrunk away; a scan behind it would spend the 15-minute fast
   scan its own scans want and replace its searches.
@@ -1132,12 +1139,22 @@ NaowhForever_QoL/
   and neither does a loot that still fits. It does not hook looting, so auto-loot is left alone.
 - The offer is the cheapest stack by vendor price times count, from plain bags. Market Prices,
   off until turned on, also shows the auction house price from the last scan or the release's
-  prices. No price leaves that line off. Rank by Market Value, also off, sorts by auction price
+  prices. No price shows it as unavailable. Rank by Market Value, also off, sorts by auction price
   times the stack, cheapest first. A missing auction price stays on the vendor total, and that
   total orders the list, picks the item, and decides the not-worth warning. Ignore Old Scans
   starts off. While it is on, a price older than Older Than is shown muted and left out of that
   order, and Older Than starts at seven days. With it off, an old price is still used. Turning
   the rank or the age on or off rebuilds the list at once.
+  The Destroy and Incoming cards show the vendor price for one item and the whole stack. With
+  Market Prices on, they show the auction estimate the same way, with the age of its scan. The
+  row below them shows the vendor and auction profit or deficit for one item and for the two
+  stacks being compared. The row is left off when the not-worth check takes the loot without
+  comparing prices: quest loot, loot with no vendor price, or with Rank by Market Value on, a
+  side with neither a fresh auction price nor a vendor price. With Rank by Market Value on, its auction line compares what the ranking
+  compares, the fresh auction price or else the vendor price, and the row is left off while
+  Market Prices is off. An item name is held to two lines,
+  which fit beside its icon, so the prices start at the same height on every card. The popup is
+  kept on screen.
   Destroy Anyway, off until turned on, adds a smaller button
   next to the not-worth warning. It still takes a click, and the same second click and delete
   window as Destroy. A bag that reports
@@ -1179,7 +1196,7 @@ NaowhForever_QoL/
   finished has nothing left to loot; the message says room was made. A bag change while the
   popup is open rebuilds the list.
 - Closing the loot window closes the popup and drops the loot it was holding, unless a delete is
-  still waiting on the game or a transfer window is still open. The You get card is drawn only
+  still waiting on the game or a transfer window is still open. The Incoming card is drawn only
   when an item is waiting in that window, so it is never an empty section. Closing the bank,
   mail, trade, vendor or quest window closes the popup when loot is not open and no delete is
   waiting. Those closes are the frames' own hide events, not a timer.
@@ -1265,6 +1282,12 @@ NaowhForever_QoL/
   the database: Forever's client has no such table. Each spell's rank is Forever's own Spell table
   ("Rank 2"), shipped as numbers (`ns.ScoutPetRanks`) so no translated "Rank" text is parsed.
   Forever renamed Screech to Demoralizing Screech; the IDs are the same.
+- Forever's new pet abilities and ranks (Savage Rend, Swipe, Web, Thunderstomp 4) are in no
+  CreatureSpellData row: their ranks are the pet families' skill lines in Forever's own tables
+  (CreatureFamily, SkillLineAbility), and the beasts that teach them are the ones Wowhead Forever's
+  page of each spell lists under Taught by. Such a beast counts as tameable.
+- An ability's ranks include the ones no beast teaches, so a pet that learned a rank elsewhere is
+  read at its real rank and gets no alert for a lower one.
 - Your pet's rank of an ability is the highest rank in its spellbook
   (`C_SpellBook.IsSpellKnown(spell, Enum.SpellBookSpellBank.Pet)`), read again after UNIT_PET or
   PET_BAR_UPDATE. A taught rank above it is green; an ability your pet has no rank of is not
@@ -1822,6 +1845,7 @@ NaowhForever_QoL/
 - Everything Roll Bars changes on a frame is put back when it is turned off: the regions it moves are snapshotted the first time it styles a frame.
 - The roll counts and who rolled come from the loot history (`LOOT_HISTORY_UPDATE_DROP`, `C_LootHistory.GetSortedInfoForDrop`), matched to a popup by its link the first time it shows, as picks made before it showed are already in the history. Every ID, link and name is checked with `issecretvalue` first.
 - Blizzard hides its popup as soon as you pick, or when the roll ends. With Show Winner on, a copy of it stays in the stack until the history names a winner, then shows "Won by" for Winner Time. A popup hidden only because the whole UI was (Alt+Z, a cinematic) is still shown, so it is left alone.
+- A copy still waiting for its winner is dropped when the player leaves the group (`GROUP_LEFT`, checked a frame later with `IsInGroup`): hearthing or leaving before the roll ends means the history never names one, and the copy stayed up until a reload. Its wait is also capped at `MAX_WAIT` seconds, so a bad timer value can never keep a copy up for good. Blizzard's own popup is left to Blizzard.
 - Forever has no global `GetDetailedItemLevelInfo`, only `C_Item.GetDetailedItemLevelInfo`.
 - On the bar, Item Name is a copy of the name on the bar's own layer, as the bar covers Blizzard's.
 - The BiS Flash plays once per roll (its `rollID`). Samples have none, so the preview and Test Rolls flash again on every repaint.

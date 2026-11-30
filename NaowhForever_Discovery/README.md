@@ -7,8 +7,8 @@ and your road to the Friend of the Library rewards; its Sleeping Bag tab the bag
 chain, step by step. Each has a tracker and map pins, and the books a nearby alert and a waypoint
 to the nearest one. Its Attunements
 tab has the quest chain for each dungeon key and attunement, the step you are on first, with a
-tracker and map pins of its own, and a Class page with your class's own quest chains, Tier 0.5's
-(Dungeon Set 2) first. Its Field
+tracker and map pins of its own, and a Class page with your class's own quest chains and Tier 0.5
+(Dungeon Set 2). Its Field
 Journal tab is a page each for fish, herbs and dishes: every one there is, where to find it, and
 how many this character has caught, picked or cooked. Off by default, every feature too: players
 turn it on in its settings pages (Discovery/Library Books, Discovery/Sleeping Bag,
@@ -87,10 +87,13 @@ keep their names for the rest of the addon.
   yards off on Forever's Stormwind). The Blackrock
   Mountain books are pinned on the mountain in Burning Steppes, since the mountain's own map is not
   the zone you stand in.
-- `ns.LibraryGoals`: handing in 10, 20 and 25 books each earns a reward quest; the books count
-  toward every one. `rewards` are the choice of items, `{ itemID, name }`, the name for before the
-  client has the item; `level` the level the quest needs. `reported`: the book count is what
-  players report (method.gg, 2026-10-04); Wowhead Forever has the quest (82208, its rewards, level 35
+- `ns.LibraryGoals`: handing in 10, 20, 25 and 35 books each earns a reward quest; the books count
+  toward every one, the level 60 set handed to the mage trainer included (Wowhead Forever's
+  comments on 84394, 2026-11-28: exactly 35 hand-ins). A Luddite's Guide is `missing`: its cage
+  key has not dropped for anyone on Forever and Wowhead Forever has no quest for it. `rewards` are
+  the choice of items, `{ itemID, name }`, the name for before the client has the item; `level` the
+  level the quest needs. `reported`: the book count is what players report (method.gg,
+  2026-10-04); Wowhead Forever has the quest (82208, its rewards, level 35
   since build 1.60.1.70170) but not how many books it takes. The 20-book quest needs level 20.
 - `ns.SleepingBag`: a hidden quest chain across Azeroth, each step a thing in the world to click,
   ending in the Cozy Sleeping Bag. From Wowhead Forever's quests (objects and spots) and its guide
@@ -149,7 +152,11 @@ keep their names for the rest of the addon.
 - The bank count is the client's copy from the last time the bank was open.
 - Caves and buildings have maps of their own under the zone, and the books are placed on the
   zone's, so the zone you stand in walks up to it.
-- The reward quests count the books handed to the librarian, so progress counts those only.
+- The reward quests count every book handed in, to the librarian or the mage trainer, so progress
+  counts both. While the next reward is one claimed from the trainer, "Hand them to" names both;
+  they stand in the same quarter of the city, so it gives the librarian's place for the two. On
+  the books card the trainer takes the place's line, since a longer first line would run into the
+  goal text beside it in French.
 - A step is done once the quest it hands in is; the first once the quest it starts is in your log
   or handed in. Two steps of one name (the Burned-Out Remains) are told apart by their zone.
 - An attunement's steps are the quests its last quest needs, each after the ones it needs, for your
@@ -162,13 +169,19 @@ keep their names for the rest of the addon.
   once its quest or the classic one it replaced is handed in, so a classic quest done before Forever
   replaced it still counts. A step of Bodley's that is one of four is done once any of them is; its next
   quest is the one in your log, or else the first.
-- The Class page lists Tier 0.5 first, then the Quest List's chains that start with a quest only your
+- The Class page lists Tier 0.5 and the Quest List's chains that start with a quest only your
   class can take, by level, then your class's other quests that are in no such chain. A class quest in a chain that
   starts with an ordinary quest is listed among the others: the chain is not a class chain. Repeatable
   quests are left out, a holiday's quests while it is off, and a quest another one closed (Heeding the
   Call from the other trainers). The Quest List's own An Earnest Proposition chain is left out: Tier 0.5
   shows it. A step of several quests is a row for each; one handed in shows done
   while the rest of its step is still to do, and one the game does not offer yet waits as Later.
+- On each Attunements page a chain not started whose first quest is above your level goes under
+  Later, and a finished one under Finished, both folded: a level 30 character opened on Tier 0.5's
+  29 steps at level 58. A chain once started stays in the list, whatever level its next step needs.
+  Which sections are open is kept until you log out, not saved.
+- An attunement row's tooltip lists the quest's item rewards from the Dungeon Journal's
+  `QuestRewards` when that addon is loaded. It has only dungeon quests, so most class quests show none.
 - A key is one to work on (`Attune.Next`) until its last quest is handed in or you carry it, once you
   have started it or are of its first quest's level. The Attunements tracker has a row for each, with
   its next quest; it hides when there is none, and its X closes it until you enter another zone, as

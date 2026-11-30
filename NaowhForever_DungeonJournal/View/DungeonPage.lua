@@ -17,6 +17,7 @@ local SKIPPED_TITLE = { missingBisOnly = ns.L("Nothing you're missing"), upgrade
     usableOnly = ns.L("Nothing for your class"), lootMinLevel = ns.L("Nothing in your level range") }
 
 local TEXT_QUESTS = ns.L("Dungeon Quests")
+local TEXT_BREADCRUMBS = ns.L("Breadcrumb Quests")
 local TEXT_TRACKER = ns.L("Tracker")
 local TEXT_SHARE_ALL = ns.L("Share All")
 local TEXT_NO_QUESTS = ns.L("No quests here.")
@@ -40,6 +41,10 @@ local chipLabels = {}
 
 local function OpenQuests()
     S.Set("questsOpen", not S.Get("questsOpen"))
+end
+
+local function OpenBreadcrumbs()
+    S.Set("breadcrumbsOpen", not S.Get("breadcrumbsOpen"))
 end
 
 local function OpenTracker(dungeon)
@@ -137,12 +142,27 @@ function ViewMixin:DrawTrash(boss, shown, query, x, w)
     return self:CloseCard(card, top)
 end
 
+function ViewMixin:DrawBreadcrumbs(dungeon)
+    local crumbs = dungeon.quests and Quests.Breadcrumbs(dungeon.quests)
+    if not crumbs then return end
+    local list = Quests.List(crumbs, self.crumbList, self.crumbPool, S.Get("showDoneQuests"), S.Get("showLowQuests"))
+    if #list == 0 then return end
+    local open = S.Get("breadcrumbsOpen")
+    self:Add("section", TEXT_BREADCRUMBS, #list, open, OpenBreadcrumbs)
+    if not open then return end
+    for i = 1, #list do
+        self:Add("quest", list[i], i)
+        if list[i].quest == self.openQuest then self:DrawQuestDetail(list[i]) end
+    end
+end
+
 function ViewMixin:DrawQuests(list)
     local open = S.Get("questsOpen")
     self:Add("section", TEXT_QUESTS, QuestCount(self.dungeon, list), open, OpenQuests, TEXT_TRACKER, OpenTracker,
         self.dungeon, nil, nil, IsInGroup() and TEXT_SHARE_ALL or nil, ShareAll)
     if open then
         for i = 1, #list do self:Add("quest", list[i], i) end
+        self:DrawBreadcrumbs(self.dungeon)
     end
     self:Space(SECTION_SPACE)
 end
@@ -174,9 +194,10 @@ function ViewMixin:DrawLootSummary(dungeon)
             end
         end
     end
-    local text = bosses .. St.PLACE_DOT .. TEXT_SUMMARY:format(items)
-    if upgrades > 0 then text = text .. St.PLACE_DOT .. St.UPGRADE_CODE .. TEXT_UPGRADES:format(upgrades) .. "|r" end
-    return text
+    local rest = TEXT_SUMMARY:format(items)
+    if upgrades > 0 then rest = rest .. St.PLACE_DOT .. St.UPGRADE_CODE .. TEXT_UPGRADES:format(upgrades) .. "|r" end
+    self.summaryBosses, self.summaryRest = bosses, rest
+    return bosses .. St.PLACE_DOT .. rest
 end
 
 function ViewMixin:DrawQuestDetail(entry)
@@ -198,6 +219,7 @@ function ViewMixin:DrawAside(dungeon)
         self:Add("quest", list[i], i)
         if list[i].quest == self.openQuest then self:DrawQuestDetail(list[i]) end
     end
+    self:DrawBreadcrumbs(dungeon)
     self:Finish()
 end
 
@@ -271,9 +293,12 @@ end
 
 function ViewMixin:WingTitle(dungeon, title, first, count)
     local summary = first and self.summary
-    if summary then
-        self:Add("section", title, summary, nil, nil, S.Get("usableOnly") and TEXT_SHOW_OTHERS or TEXT_HIDE_OTHERS,
-            ToggleUsable)
+    local link = S.Get("usableOnly") and TEXT_SHOW_OTHERS or TEXT_HIDE_OTHERS
+    if summary and self:GetWidth() < St.COMPACT_W then
+        self:Add("section", title, self.summaryBosses, nil, nil, link, ToggleUsable)
+        self:Note(self.summaryRest)
+    elseif summary then
+        self:Add("section", title, summary, nil, nil, link, ToggleUsable)
     elseif first and (not self.onWorldMap or J.DungeonMapAway()) then
         if J.Maps[dungeon.key] then
             self:Add("section", title, count, nil, nil, TEXT_MAP, OpenMap, dungeon)
@@ -301,7 +326,7 @@ function ViewMixin:DrawTrashCards()
     self:Section(TEXT_TRASH, self.trashShown)
     self:Space(SECTION_SPACE)
     for k = 1, #trash do self:Gather(trash[k], nil, self:ShownCount(trash[k])) end
-    self.trashColumns = #trash == 1
+    self.trashColumns = #trash == 1 and (not self.lootDense or self:GetWidth() >= St.COMPACT_W)
     self:DrawGrid(#trash == 1 and 1 or nil)
     self.trashColumns = false
 end

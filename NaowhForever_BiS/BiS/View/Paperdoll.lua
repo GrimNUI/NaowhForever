@@ -9,7 +9,7 @@ local Items, Parts = Shared.Items, Shared.Parts
 local Tip = Parts.Tip
 local St = B.Style
 
-local OFF_HAND, RANGED = C.OFF_HAND, C.RANGED
+local MAIN_HAND, OFF_HAND, RANGED = C.MAIN_HAND, C.OFF_HAND, C.RANGED
 local SLOT, SLOT_GAP, MODEL_GAP, DOLL_W = St.SLOT, St.SLOT_GAP, St.MODEL_GAP, St.DOLL_W
 local LOOK_W, TURN_SPEED, ZOOM_STEP, ZOOM_MAX = St.LOOK_W, St.TURN_SPEED, St.ZOOM_STEP, St.ZOOM_MAX
 local CAMERA, GAINS_H, BORDER_RGB = St.CAMERA, St.GAINS_H, St.BORDER_RGB
@@ -35,6 +35,7 @@ local TEXT_NO_STATS = ns.L("No stats: wear what you like.")
 local TEXT_PICK_BIS = ns.L("Click to pick your BiS.")
 local TEXT_YOUR_PICKS = ns.L("Your %s picks")
 local TEXT_OFF_HAND_IDLE = ns.L("Unused while your main hand's BiS is a two-hander.")
+local TEXT_NO_DUAL_WIELD = ns.L("Unused until you can dual wield.")
 local TEXT_NOT_YOURS = ns.L("Not yours yet.")
 local TEXT_CHANGE = ns.L("Click to change them.")
 local TEXT_HINT = ns.L("Drag to turn") .. PLACE_DOT .. ns.L("Scroll to zoom") .. PLACE_DOT .. ns.L("Right-click to reset")
@@ -120,7 +121,9 @@ local function PicksTip(doll, slot, picks, label)
         GameTooltip:AddLine(Parts.RankMark(rank) .. " " .. Items.QualityHex(id) .. Items.Name(id) .. "|r")
     end
     if slot == OFF_HAND and B.OffHandIdle(doll.list) then
-        GameTooltip:AddLine(TEXT_OFF_HAND_IDLE, IDLE_RGB.r, IDLE_RGB.g, IDLE_RGB.b, true)
+        local main = doll.list.slots[MAIN_HAND]
+        local text = main and Items.IsTwoHand(main) and TEXT_OFF_HAND_IDLE or TEXT_NO_DUAL_WIELD
+        GameTooltip:AddLine(text, IDLE_RGB.r, IDLE_RGB.g, IDLE_RGB.b, true)
     elseif not Items.Owned(picks[1]) then
         GameTooltip:AddLine(TEXT_NOT_YOURS, muted.r, muted.g, muted.b)
     end
@@ -263,11 +266,13 @@ function Doll:Paint(list)
     Parts.SetTabs(self.looks, LOOKS)
     for _, button in ipairs(self.buttons) do PaintButton(button, list, self.look) end
     local outfit = Outfit(list)
-    if outfit == self.outfit then return end
-    self.outfit = outfit
-    Dress(self.model)
+    local changed = outfit ~= self.outfit
+    if changed then
+        self.outfit = outfit
+        Dress(self.model)
+    end
     local gains = B.View.PaintScoreCard(self.gainsBlock, list, self.look)
-    if not gains.waiting then return end
+    if not (changed and gains.waiting) then return end
     local ids = wipe(self.ids)
     for _, gear in ipairs(Items.GEAR_SLOTS) do ids[#ids + 1] = list.slots[gear[1]] end
     Items.OnLoaded(ids, self.refreshFn)
