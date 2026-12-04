@@ -657,6 +657,11 @@ Each layer uses only the ones above it, or reads a later one's table at call tim
 - The layer passes hover through to its button (SetPropagateMouseMotion) and forwards the press, so the
   button looks the same. It acts on the mouse-up only (both registered, `useOnKeyDown` false, as
   Disenchant All) and does nothing while its button is disabled: PreClick clears its type.
+- Create counts its number box down as each craft of the batch finishes, then sets it back to 1, as the
+  game's own window does. The countdown stops, leaving the box as it is, when the cast is interrupted,
+  when the batch stops (`UPDATE_TRADESKILL_CAST_STOPPED`, checked after a second since closing the
+  window sends it while the batch casts on), or when you change the number yourself mid-batch. Its event
+  frame is made on the first Create, not at load.
 - Queue rows can be dragged within their section. Their order is kept with that character's GUID, while
   prerequisite crafts always remain ahead of regular crafts.
   The drop target is the row under the cursor when the drag stops (`GetMouseFoci`): the dragged row keeps
