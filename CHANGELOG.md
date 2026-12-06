@@ -1,6 +1,75 @@
 # Changelog
 
-## Unreleased
+## 1.8.2
+
+### Added
+- Waypoint Pin can follow another guide addon from the Guide Addons settings.
+- Dungeon Journal: Hide Unconfirmed Quests, in the Journal's filters, leaves those quests out of
+  each dungeon's quests and progress.
+- Map Pins: a new option in QoL > Map & Pins shows pins across every visible zone when a full-map
+  addon is loaded, including when zoomed out. The option starts off.
+- The Market: an Orders view on Buy lists every Waylaid Crate and Craftsman's Writ, least gold per
+  Favor or reputation first, with what you hold and a goal estimate. Turn it on in /nf > The Market
+  > Crates & Writs.
+- Auction Prices: crate and writ tooltip lines show how many of each item you have, bags and bank.
+- Dungeon Journal: right-click a quest and pick Hide Quest to leave it out of the dungeon's quests
+  and progress; turn on Show Hidden Quests in the Journal's filters to see them again and unhide
+  them.
+- The Market: Plan, on Buy's Orders view, picks the Waylaid Crates or Craftsman's Writs that earn
+  the Favor or reputation you set, cheapest or fastest, lists what is left to buy and marks who
+  takes each one on your map. Turn on Crates & Writs in /nf > The Market > Crates & Writs.
+- The Market: Runs, beside Plan, logs what each finished plan cost and what each Coin Pouch paid.
+- The Market: Accept and Hand In accepts a writ when you open it and hands writs and sealed crates
+  in. Turn it on in /nf > The Market > Crates & Writs.
+- The Market: Route, beside a Crates & Writs plan on Buy's Orders view, takes you round who takes
+  each crate or writ, nearest first, rerouting after each hand-in, and names the flight paths near
+  them you have not learned. Turn on Crates & Writs in /nf > The Market > Crates & Writs.
+
+### Changed
+- Buff Reminders: the Mage Armor reminder casts the armor you last had up, Frost, Ice or Mage, at
+  your best rank. /nf > Buffs & Consumables > Buff Reminders > Personal Buffs to Remind
+- Credits and the Stat Weights Import hint have shorter wording.
+
+### Fixed
+- The Market: a Watch List alert in chat shows once for each price instead of repeating every second
+  during a scan.
+- The Market: the Watch List shows a new price for a watched item as soon as a search sees it,
+  instead of after the next scan.
+- Professions: with an item that already has an enchant in Item to enchant, the count and Create All
+  show 1, since the game enchants it only once per Create.
+- Waypoints: the Waypoint Pin no longer throws errors every frame while the game reports no distance
+  to the waypoint.
+- Professions: the window no longer repeats a Lua error after several enchants through trade.
+- Roll Bars: with the rolls moved, an invisible box no longer stays in the middle of the screen
+  blocking clicks on corpses.
+- Professions: recipes Forever doesn't have, with vendors who aren't in the game (like Jornah and
+  Apothecary Quinard), no longer show in the Recipe Finder; Pattern: Phoenix Bindings now shows as a
+  drop from Burning Blade Augur in Desolace.
+- Professions: more recipes Forever doesn't teach, like the old Ahn'Qiraj plan copies, no longer
+  show in the Recipe Finder; Scarlet Quiver shows as the Pin Cushion quest reward.
+- Recipe Finder: plans, patterns and schematics that need a specialization (Armorsmith, Weaponsmith,
+  Dragonscale Leatherworking, Gnomish Engineering and the rest) only show for characters who have
+  it.
+- BiS List and Dungeon Journal: druids count polearms as usable, as on Forever, and Upgrades and BiS
+  Auto picks no longer suggest a polearm before level 20.
+- Dungeon Journal: Dire Maul - North's Gordok Tribute lists all 20 items it can hold with their real
+  chances, and the six of them it listed as trash are only on the chest now.
+- The Run Panel's timer waits at 0:00 when you enter a dungeon and starts on your first pull, so
+  waiting for the group no longer counts.
+- Dungeon Journal: quests only found in the game's data now say (unconfirmed) on their row and hover
+  card.
+- Quest List: Bodley's Components of Importance and Lord Valthalak's Amulet quests that are for two
+  classes show only for those classes, and More Components of Importance no longer counts as closed
+  by The Right Piece of Lord Valthalak's Amulet.
+- Quest List: Covert Extraction shows for both factions and Sisters In Duty for the Alliance only;
+  Rotgath Stonebeard and A Quick Craft show their quest givers and A Quick Craft its objectives,
+  Divine Grace is listed under Ironforge, and Going Home asks for Saving Our Own and Bone Burying
+  first.
+- Professions: the Recipe Finder now lists Formula: Enchant Boots - Speed, sold by Beneris in The
+  Barrens and Alynsia in Redridge Mountains.
+- Professions: the recipe pane no longer goes blank after several enchants through trade.
+- The Market: a Waylaid Crate or Craftsman's Writ you do not carry now includes its own auction
+  price in the Orders view.
 
 ## 1.8.1
 
