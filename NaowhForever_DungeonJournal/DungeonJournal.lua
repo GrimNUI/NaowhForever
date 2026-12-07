@@ -245,7 +245,7 @@ local function FactionQuests(faction)
     for _, chain in ipairs(faction.chains or EMPTY) do
         for _, id in ipairs(chain) do J.QuestChains[id] = chain end
     end
-    return { quests = quests }
+    return { quests = quests, everyStep = true }
 end
 
 local function LinkDungeons(faction)

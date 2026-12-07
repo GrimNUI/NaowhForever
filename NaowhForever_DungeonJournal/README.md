@@ -415,6 +415,14 @@ in the pull request it opens.
   them: Share All still checks groupmates against every quest. The list is the player's own, so
   profile exports leave it out and applying a setup keeps it. Show Hidden Quests (`showHiddenQuests`, off by
   default) lists them again with "(hidden)" after the name, and their menu says Unhide Quest.
+- A chained quest row's count (3/7) is how far into the chain you have got: the last step in your
+  log or handed in (`Q.ChainReached`), so a chain you have not picked up yet reads 0. It used to be
+  the dungeon quest's own place in its chain, which read 21/29 on a chain nobody had started. The
+  count's tooltip, the chain menu's title and a key's chain tooltip say the step you are on instead
+  (`Q.ChainAt`: the one after the last handed in), since "step 1 of 29" reads right before you
+  start. A faction page lists every step of a chain as its own row, so there (`everyStep` on its
+  quest data) the count and tooltip stay each row's own place in the chain. Steps handed in show
+  the green check (`DONE_MARK`) in the chain menu, not a word.
 - The guide is Wowhead's Forever dungeon quest guide (patch 1.60.1, updated 2026-09-23).
   Positions on Stormwind, Mulgore, Redridge and the Eastern Plaguelands are converted to
   Forever's redrawn maps. The new dungeons' quests are by hand. Every dungeon's `levels` are
