@@ -34,6 +34,8 @@ local SCROLL_GAP = -8
 local EDGE = Style.PANEL_EDGE
 local CREATE_W, CREATE_ALL_W = 90, 120
 local USABLE_DELAY = 0.5
+local STOP_GRACE = 1
+local CASTING_SPELL = 9
 local TEXT_REQUIRES = ns.L("Requires: ")
 local TEXT_COOLDOWN = ns.L("Cooldown: ")
 local TEXT_BAG_ROOM = ns.L("Bags: room for %d of %d.|r")
@@ -404,8 +406,54 @@ local function QtyValue()
     return tonumber(win.qty:GetText()) or 1
 end
 
+local batch, batchEvents
+
+local function EndBatch()
+    batch = nil
+    if batchEvents then batchEvents:UnregisterAllEvents() end
+end
+
+local function BatchStopped()
+    local stopped = batch
+    C_Timer.After(STOP_GRACE, function()
+        if batch == stopped and select(CASTING_SPELL, UnitCastingInfo("player")) ~= stopped.recipeID then
+            EndBatch()
+        end
+    end)
+end
+
+local function OnBatchEvent(_, event, _, _, spellID)
+    if not batch then return end
+    if event == "UPDATE_TRADESKILL_CAST_STOPPED" then return BatchStopped() end
+    if spellID ~= batch.recipeID then return end
+    if event == "UNIT_SPELLCAST_INTERRUPTED" then return EndBatch() end
+    if win.qty:HasFocus() or win.qty:GetText() ~= tostring(batch.left) then return EndBatch() end
+    batch.left = batch.left - 1
+    if batch.left < 1 then
+        win.qty:SetText("1")
+        return EndBatch()
+    end
+    win.qty:SetText(tostring(batch.left))
+end
+
+local function StartBatch(info, count)
+    if not batchEvents then
+        batchEvents = CreateFrame("Frame")
+        batchEvents:SetScript("OnEvent", OnBatchEvent)
+    end
+    batch = { recipeID = info.recipeID, left = count }
+    win.qty:SetText(tostring(count))
+    batchEvents:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
+    batchEvents:RegisterUnitEvent("UNIT_SPELLCAST_INTERRUPTED", "player")
+    batchEvents:RegisterEvent("UPDATE_TRADESKILL_CAST_STOPPED")
+end
+
 local function OnCreate()
-    R.Craft(QtyValue())
+    local count, info = QtyValue(), R.SelectedInfo()
+    EndBatch()
+    if not R.Craft(count) or P.EnchantSlot.Location(info.recipeID) then return end
+    count = math.min(count, R.Craftable(info))
+    if count > 1 then StartBatch(info, count) end
 end
 
 local function OnCreateAll()
