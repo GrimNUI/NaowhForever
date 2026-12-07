@@ -196,6 +196,7 @@ local function Craft(count)
         ok, err = pcall(C_TradeSkillUI.CraftRecipe, info.recipeID, count)
     end
     if not ok then ns.Print(TEXT_CRAFT_FAILED .. tostring(err)) end
+    return ok
 end
 
 local function WindowLinked()

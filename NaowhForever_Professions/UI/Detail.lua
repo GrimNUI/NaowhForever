@@ -451,8 +451,9 @@ end
 local function OnCreate()
     local count, info = QtyValue(), R.SelectedInfo()
     EndBatch()
-    if info and count > 1 and not P.EnchantSlot.Location(info.recipeID) then StartBatch(info, count) end
-    R.Craft(count)
+    if not R.Craft(count) or P.EnchantSlot.Location(info.recipeID) then return end
+    count = math.min(count, R.Craftable(info))
+    if count > 1 then StartBatch(info, count) end
 end
 
 local function OnCreateAll()
