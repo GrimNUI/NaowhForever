@@ -1,6 +1,49 @@
 # Changelog
 
-## Unreleased
+## 1.8.3
+
+### Added
+- Buff Reminders: Elixir of Giant Growth, the hit foods and Bogling Root remind while carried.
+- The Market: shift-click an item on Items, the Watch List, Buy, Shopping List or the Ledger to link
+  it in chat.
+- The Market: a Writs page lists every zone with Craftsman's Writs, priced from your last scan, on a
+  map you can pick zones from; Plan Zones plans every open writ in them and draws the route. Turn on
+  Crates & Writs in /nf > The Market > Crates & Writs, then open /market > Writs.
+- The Market: Writs to Hand In, a small panel while you carry writs with what each still needs, its
+  time left, your reputation, Open Next (with a key binding) and Route. Turn it on in /nf > The
+  Market > Crates & Writs > Writs to Hand In.
+- Buff Reminders: Hide in Combat hides the reminder row while you are in combat (in Buffs &
+  Consumables).
+- Campfire: Show in Dungeons and Raids keeps the Campfire on screen in dungeons and raids while Camp
+  Benefits is up (Campfire, in Buffs & Consumables).
+- Reputation Bar: Replace XP Bar at Max Level shows your watched faction in the XP Bar's place at
+  max level and leaves the XP Bar on characters still leveling. Turn it on in /nf > Leveling &
+  Training > Experience > Reputation Bar > Replace XP Bar at Max Level.
+- Blessings: Hide Blessed Classes hides a class's button while the whole class is blessed, until
+  someone's blessing runs out (Blessing Bar, Visibility).
+- Healer Mana: Show In can now be set to Dungeons or Raids alone, as well as Dungeons & Raids or Any
+  Group (/nf > QoL > Combat > Healer Mana > Show In).
+- Professions: Favorites at the Top (Settings, Professions, Recipe Window) lists your favourite
+  recipes in their own group at the top of the recipe list.
+
+### Changed
+- Buff Reminders: every consumable group you carry gets its own icon, with no limit, so Elixir of
+  the Mongoose and each Juju show beside your other elixirs (Other Buffs Reminder for the Jujus, in
+  Buffs & Consumables).
+- Buff Reminders: middle-clicking an elixir, scroll or Other Buffs icon hides only that group.
+- The Market: goods bought for a plan count as bought while they wait in the mailbox, and Buy's
+  quantity starts at what the plan still needs.
+
+### Fixed
+- Glimmer: objects stopped lighting up when Enable Interact Key had been turned off in the game's
+  Controls settings; Glimmer now turns it back on at login while it is on. Glimmer is in /nf > Map &
+  Travel > Object Highlights.
+- The Market: Crates & Writs plans take every open writ again, not one per customer a day.
+- Blessings: blessings cast from the Blessing Bar in combat update its class buttons again.
+- Gear & Trinkets: Wear While Mounted and the other automatic swaps no longer leave their set on
+  when the game refuses the swap back or you dismount very quickly.
+- Map Window: after leaving the full screen map, a map you never moved, or a right-click on its
+  title bar, puts it back where the game opens it instead of at the top of the screen.
 
 ## 1.8.2
 
