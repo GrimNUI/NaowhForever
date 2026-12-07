@@ -10965,3 +10965,5 @@ L["Show in Dungeons and Raids"] = "Показывать в подземелья�
 L["Keeps the Campfire on screen in dungeons and raids while Camp Benefits is up."] = "Оставляет костер на экране в подземельях и рейдах, пока действуют бонусы лагеря."
 L["Shown in dungeons."] = "Показывается в подземельях."
 L["Shown in raids."] = "Показывается в рейдах."
+L["Favorites at the Top"] = "Избранное сверху"
+L["Lists your learned favourite recipes in their own group at the top of the recipe list."] = "Показывает изученные избранные рецепты отдельной группой в начале списка рецептов."
