@@ -2191,6 +2191,27 @@ do
         S.Set("trackerLogOnlyMaxLevel", false)
         check("off again, the rest are back", #Quests.List(deadmines.quests, {}, {}) > 1 and tracker:IsShown())
         state.logged[mine.quest[1]], state.onQuest, state.maxLevel = nil, nil, nil
+        local QUEST = ns.Journal.C.QUEST
+        check("Group Quests by Zone is off by default", state.defaults.trackerByZone == false)
+        check("a quest's zone is its start map's name", Quests.StartZone({ [QUEST.MAP] = 52 }) == "Westfall")
+        check("else the where text before its comma or dash",
+            Quests.StartZone({ [QUEST.WHERE] = "Stormwind City, Old Town" }) == "Stormwind City"
+            and Quests.StartZone({ [QUEST.WHERE] = "Redridge - Lakeshire (30, 45)" }) == "Redridge")
+        check("else none", Quests.StartZone({ [QUEST.WHERE] = "Inside" }) == nil)
+        local function Headings()
+            local found = {}
+            for _, made in ipairs(state.made) do
+                local label = rawget(made, "text")
+                local text = type(label) == "table" and rawget(label, "text")
+                if type(text) == "string" and text:upper():find("^STORMWIND") and made:IsShown() then found[#found + 1] = made end
+            end
+            return #found
+        end
+        local before = Headings()
+        S.Set("trackerByZone", true)
+        check("on, the tracker heads its quests with their zone", Headings() > before)
+        S.Set("trackerByZone", false)
+        check("off again, no zone headings", Headings() == before)
     end
     -- A /reload inside: the settings are applied during that loading screen's own event, so
     -- applying them has to look where you are.

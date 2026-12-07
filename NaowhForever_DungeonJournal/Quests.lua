@@ -23,6 +23,7 @@ local SIGNATURE_BASE = 10
 local SIGNATURE_MOD = 2147483647
 local BOTH = "B"
 local FOLLOW_UP = "^Follow%-up from (.+)$"
+local ZONE_BEFORE = "^%s*(.-)%s*[,%-]%s"
 local SIDE_OF = { A = "Alliance", H = "Horde" }
 local PARTY = { "party1", "party2", "party3", "party4" }
 local RACE_ID = 3
@@ -378,9 +379,9 @@ end
 
 local Q = {}
 J.Quests = Q
+Q.ByID = QuestByID
 
-local ZONE_COMMA = "^%s*([^,]-)%s*,"
-local ZONE_DASH = "^%s*(.-)%s+%-%s"
+Q.LoggedID = LoggedID
 
 function Q.StartZone(quest)
     local map = quest[MAP]
@@ -388,12 +389,9 @@ function Q.StartZone(quest)
     if info and info.name and info.name ~= "" then return info.name end
     local where = Where(quest)
     if type(where) ~= "string" then return end
-    local zone = where:match(ZONE_COMMA) or where:match(ZONE_DASH)
+    local zone = where:match(ZONE_BEFORE)
     if zone and zone ~= "" then return zone end
 end
-Q.ByID = QuestByID
-
-Q.LoggedID = LoggedID
 
 function Q.MinLevel(quest)
     return J.QuestMinLevel[quest[ID]]

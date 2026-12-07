@@ -1221,7 +1221,7 @@ in the pull request it opens.
   After a `/reload` its auto-open runs inside that loading screen's `PLAYER_ENTERING_WORLD`, too
   late to hear it, so it also looks where you are as it is switched on.
 - Group Quests by Zone puts each quest under the zone where it is picked up (`Q.StartZone`): the
-  name of the quest's start map, else the text before the comma or dash in its where text, else the
+  name of the quest's start map, else its where text up to the first comma or dash, else the
   dungeon's own name. Zones come in the order of their best-ranked quest, so the list keeps its
   ranking within and across zones, and quest numbers run on across headings. A closed heading stays
   closed until `/reload` only, so the tracker never opens with quests out of sight.
