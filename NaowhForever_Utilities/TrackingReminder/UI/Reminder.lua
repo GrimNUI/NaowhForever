@@ -91,6 +91,10 @@ local function Collect(includeActive)
     local _, class = UnitClass("player")
     if S.Get("trackRacial") then AddKnown(D.RACIAL, S.Get("racialPicks"), race, "race", includeActive) end
     if S.Get("trackClass") then AddKnown(D.CLASS, S.Get("classPicks"), class, "class", includeActive) end
+    if not includeActive and ns.Shared.Tracking.On() then
+        wipe(shown)
+        wipe(slots)
+    end
     return shown
 end
 
