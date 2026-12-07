@@ -528,7 +528,9 @@ local function fixture(settings, noBis, language)
         C_QuestLog = {
             IsOnQuest = function(id) return state.onQuest ~= nil and state.onQuest[id] == true end,
             IsComplete = function() return false end,
-            IsQuestFlaggedCompleted = function() return state.allDone == true end,
+            IsQuestFlaggedCompleted = function(id)
+                return state.allDone == true or state.doneIds ~= nil and state.doneIds[id] == true
+            end,
             GetTitleForQuestID = function() return nil end,
             GetQuestDifficultyLevel = function() return 0 end,
             IsUnitOnQuest = function(unit, id)
@@ -4340,6 +4342,22 @@ do
     check("Hero of the Stormpike, after The Battle of Alterac", hero and hero.entry.step == 2 and hero.entry.steps == 2
         and QuestRow("The Battle of Alterac"))
     check("with the weapons to choose from", J.QuestRewards[8271].choose[1] == 19107)
+    local insignia = J.Quests.Chain(rise.entry.quest)
+    local function StepID(step) return type(step) == "table" and step[1] or step end
+    local Reached, At = J.Quests.ChainReached, J.Quests.ChainAt
+    check("a chain not picked up has got nowhere, and its next step is the first",
+        Reached(insignia) == 0 and At(insignia) == 1)
+    state.onQuest = { [StepID(insignia[1])] = true }
+    check("its first step in the log has got one step in, still on the first",
+        Reached(insignia) == 1 and At(insignia) == 1)
+    state.onQuest, state.doneIds = nil, { [StepID(insignia[1])] = true, [StepID(insignia[2])] = true }
+    check("two steps handed in have got two in, on the third", Reached(insignia) == 2 and At(insignia) == 3)
+    check("a faction page still numbers each row by its own place", rise.entry.step == 2 and rise.entry.at == 2)
+    state.doneIds = nil
+    state.allDone = true
+    local _, finished = At(insignia)
+    check("a chain handed in to the end is finished", Reached(insignia) == #insignia and finished)
+    state.allDone = nil
     check("the chain's steps are named before the game knows them", J.Quests.StepName(7172) == "The Eye of Command")
     ns.OpenJournalWindow(FactionOf(J, "FrostwolfClan"))
     check("the Horde's are not an Alliance character's", not QuestRow("Hero of the Frostwolf"))

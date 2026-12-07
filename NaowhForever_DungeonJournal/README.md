@@ -415,6 +415,14 @@ in the pull request it opens.
   them: Share All still checks groupmates against every quest. The list is the player's own, so
   profile exports leave it out and applying a setup keeps it. Show Hidden Quests (`showHiddenQuests`, off by
   default) lists them again with "(hidden)" after the name, and their menu says Unhide Quest.
+- A chained quest row's count (3/7) is how far into the chain you have got: the last step in your
+  log or handed in (`Q.ChainReached`), so a chain you have not picked up yet reads 0. It used to be
+  the dungeon quest's own place in its chain, which read 21/29 on a chain nobody had started. The
+  count's tooltip, the chain menu's title and a key's chain tooltip say the step you are on instead
+  (`Q.ChainAt`: the one after the last handed in), since "step 1 of 29" reads right before you
+  start. A faction page lists every step of a chain as its own row, so there (`everyStep` on its
+  quest data) the count and tooltip stay each row's own place in the chain. Steps handed in show
+  the green check (`DONE_MARK`) in the chain menu, not a word.
 - The guide is Wowhead's Forever dungeon quest guide (patch 1.60.1, updated 2026-09-23).
   Positions on Stormwind, Mulgore, Redridge and the Eastern Plaguelands are converted to
   Forever's redrawn maps. The new dungeons' quests are by hand. Every dungeon's `levels` are
@@ -1033,7 +1041,12 @@ in the pull request it opens.
   (`isSelf`) if it was a Need, won or lost. Greed, transmog and passes are not counted.
 - The lockout pips are the Instance Tracker's count (`ns.InstanceTracker.Hour`), shown only while
   that module is on: it is the one keeping the account's entries.
-- Gold and XP per hour wait for `RATE_AFTER` (2 minutes), or the first minute's loot makes the
+- The Run Panel's loot value is the gold looted plus every item you loot at the higher of its vendor
+  and auction price (`Runs.Price`), times the stack. Each item in the summary's YOU GOT list shows
+  that price for one, read when the list is drawn.
+- The full panel and the summary show four stats in two rows of two, with GOLD (coin only) beside
+  the loot value: four in one row leave too little width for coin text at the panel's 290.
+- Loot value and XP per hour wait for `RATE_AFTER` (2 minutes), or the first minute's loot makes the
   rate meaningless. The panel's time and rates tick once a second (`TICK_SECONDS`) while a run is
   open and not finished; everything else redraws on an event, at most once every `REDRAW_DELAY`
   (0.2 seconds), since a trash pull fires several kill, XP and money events together.
