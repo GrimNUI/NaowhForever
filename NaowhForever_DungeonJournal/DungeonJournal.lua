@@ -130,6 +130,7 @@ local S = ns.UI.ModuleSettings("journal", {
     trackerAuto = true,
     trackerSkipMaxLevel = false,
     trackerLogOnlyMaxLevel = false,
+    trackerByZone = false,
     hideGameTracker = false,
     trackerOutside = false,
 })

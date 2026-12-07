@@ -378,6 +378,19 @@ end
 
 local Q = {}
 J.Quests = Q
+
+local ZONE_COMMA = "^%s*([^,]-)%s*,"
+local ZONE_DASH = "^%s*(.-)%s+%-%s"
+
+function Q.StartZone(quest)
+    local map = quest[MAP]
+    local info = map and C_Map.GetMapInfo(map)
+    if info and info.name and info.name ~= "" then return info.name end
+    local where = Where(quest)
+    if type(where) ~= "string" then return end
+    local zone = where:match(ZONE_COMMA) or where:match(ZONE_DASH)
+    if zone and zone ~= "" then return zone end
+end
 Q.ByID = QuestByID
 
 Q.LoggedID = LoggedID
