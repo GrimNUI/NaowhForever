@@ -2748,7 +2748,6 @@ L["Filters (%d)"] = true
 L["Filters: %d hiding loot or bosses"] = true
 L["Filters: 1 hiding loot or bosses"] = true
 L["Fine diagonal stripes on the rested band."] = true
-L["Finished|r"] = true
 L["Fire Damage"] = true
 L["Fireball - Preview"] = true
 L["First Aid"] = true
