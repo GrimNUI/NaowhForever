@@ -491,6 +491,25 @@ function Q.StepState(step)
 end
 local StepState = Q.StepState
 
+function Q.ChainAt(chain)
+    for i = #chain, 1, -1 do
+        if StepState(chain[i]) == "done" then
+            if i >= #chain then return #chain, true end
+            return i + 1, false
+        end
+    end
+    return 1, false
+end
+local ChainAt = Q.ChainAt
+
+function Q.ChainReached(chain)
+    for i = #chain, 1, -1 do
+        if StepState(chain[i]) ~= "todo" then return i end
+    end
+    return 0
+end
+local ChainReached = Q.ChainReached
+
 function Q.StepName(id)
     local quest = QuestByID(id)
     return GetTitle(id) or J.QuestChainNames[id] or (quest and quest[NAME]) or tostring(id)
@@ -620,7 +639,7 @@ function Q.NoneWhy(data)
     return TEXT_NONE_HERE:format(table.concat(noneParts, TEXT_JOIN))
 end
 
-local function FillEntry(entry, quest, kind, index, level)
+local function FillEntry(entry, quest, kind, index, level, everyStep)
     local where, map = Destination(quest, kind)
     local questLevel = Level(quest)
     entry.quest, entry.kind, entry.index, entry.rank = quest, kind, index, RANK[kind]
@@ -632,7 +651,9 @@ local function FillEntry(entry, quest, kind, index, level)
     entry.loggedID = LoggedID(quest)
     entry.party = PartyCount(quest, entry.loggedID)
     local chain, step = Chain(quest)
-    entry.step, entry.steps = step, chain and #chain
+    entry.steps = chain and #chain
+    entry.step = chain and (everyStep and step or ChainReached(chain))
+    entry.at = chain and (everyStep and step or ChainAt(chain))
 end
 
 function Q.List(data, out, pool, withDone, withLow, logOnly)
@@ -646,7 +667,7 @@ function Q.List(data, out, pool, withDone, withLow, logOnly)
             local n = #out + 1
             local entry = pool[n] or {}
             pool[n] = entry
-            FillEntry(entry, quest, kind, index, level)
+            FillEntry(entry, quest, kind, index, level, data.everyStep)
             out[n] = entry
         end
     end

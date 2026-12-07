@@ -10,7 +10,7 @@ local T = ns.THEME
 local QUEST_CODE = J.Style.QUEST_CODE
 
 local CHAIN_STATE = {
-    active = QUEST_CODE.active .. ns.L("In log|r"), done = QUEST_CODE.done .. ns.L("Finished|r"),
+    active = QUEST_CODE.active .. ns.L("In log|r"), done = J.Style.DONE_MARK,
     todo = QUEST_CODE.done .. ns.L("Not done|r"), lost = QUEST_CODE.done .. ns.L("Unavailable|r"),
 }
 
@@ -81,7 +81,7 @@ local function OpenChain(owner, quest)
     local logged = Quests.LoggedID(quest)
     GameTooltip:Hide()
     ns.ContextMenu(owner, function(_, root)
-        root:CreateTitle(TEXT_CHAIN_TITLE:format(Quests.Name(quest), own, #chain))
+        root:CreateTitle(TEXT_CHAIN_TITLE:format(Quests.Name(quest), (Quests.ChainAt(chain)), #chain))
         root:CreateTitle(ns.Color("muted", TEXT_CHAIN_HINT))
         for _, crumb in ipairs(Quests.ChainBreadcrumbs(chain, crumbs)) do AddBreadcrumb(root, crumb) end
         for i, step in ipairs(chain) do AddStep(root, i, step, own) end

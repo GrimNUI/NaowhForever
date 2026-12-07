@@ -547,7 +547,7 @@ local function SetChain(chain, entry)
     chain.icon:SetTexture(CHAIN)
     chain.chained = entry.steps ~= nil
     chain.label:SetText(chain.chained and TEXT_FRACTION:format(entry.step, entry.steps) or TEXT_ONE_OF_ONE)
-    chain.tip = chain.chained and TEXT_CHAIN_STEP:format(entry.step, entry.steps) or TEXT_ALONE
+    chain.tip = chain.chained and TEXT_CHAIN_STEP:format(entry.at, entry.steps) or TEXT_ALONE
 end
 
 local function SetSlots(row, entry)
