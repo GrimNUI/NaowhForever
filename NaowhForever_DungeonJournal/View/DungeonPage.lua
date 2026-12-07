@@ -38,6 +38,7 @@ local TEXT_DONE_OF = "%d/%d"
 
 local EMPTY = {}
 local chipLabels = {}
+local zoneOrder, zoneLists, closedZones = {}, {}, {}
 
 local function OpenQuests()
     S.Set("questsOpen", not S.Get("questsOpen"))
@@ -247,6 +248,44 @@ function ViewMixin:DrawKeysPage(dungeon)
     self:Finish()
 end
 
+local function ZoneToggle(view, zone)
+    view.zoneToggles = view.zoneToggles or {}
+    local toggle = view.zoneToggles[zone]
+    if not toggle then
+        toggle = function()
+            closedZones[zone] = not closedZones[zone] or nil
+            view:Redraw()
+        end
+        view.zoneToggles[zone] = toggle
+    end
+    return toggle
+end
+
+function ViewMixin:DrawTrackerZones(list)
+    wipe(zoneOrder)
+    for _, group in pairs(zoneLists) do wipe(group) end
+    for i = 1, #list do
+        local zone = Quests.StartZone(list[i].quest) or self.dungeon.name
+        local group = zoneLists[zone]
+        if not group then
+            group = {}
+            zoneLists[zone] = group
+        end
+        if #group == 0 then zoneOrder[#zoneOrder + 1] = zone end
+        group[#group + 1] = list[i]
+    end
+    local n = 0
+    for _, zone in ipairs(zoneOrder) do
+        local group = zoneLists[zone]
+        local open = not closedZones[zone]
+        self:Add("section", zone, #group, open, ZoneToggle(self, zone))
+        for i = 1, #group do
+            n = n + 1
+            if open then self:Add("quest", group[i], n) end
+        end
+    end
+end
+
 function ViewMixin:DrawTracker(dungeon)
     self:Begin(dungeon, nil)
     self.tight = true
@@ -255,7 +294,11 @@ function ViewMixin:DrawTracker(dungeon)
         local done, total = Quests.Progress(dungeon.quests)
         self:Note(J.QuestTracker.LogOnly() and done < total and TEXT_LOG_ONLY or Quests.NoneWhy(dungeon.quests) or TEXT_NO_QUESTS)
     end
-    for i = 1, #list do self:Add("quest", list[i], i) end
+    if S.Get("trackerByZone") then
+        self:DrawTrackerZones(list)
+    else
+        for i = 1, #list do self:Add("quest", list[i], i) end
+    end
     self:Finish()
 end
 

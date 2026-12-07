@@ -128,7 +128,7 @@ NaowhForever_DungeonJournal/
     Popup.lua          Boss Loot at Cursor (a key binding)
     RareAlert.lua      Rare Alert: a toast and a chime when a rare of your dungeon is up, and a button that targets it
     RunPanel.lua       Run Panel: the run you are in, full or compact, and its summary when it is finished
-    QuestTracker.lua   a dungeon's quests in a small window, one row each (Only My Quests at Max Level)
+    QuestTracker.lua   a dungeon's quests in a small window, one row each (Only My Quests at Max Level, Group Quests by Zone)
     GameTrackerFade.lua Hide the Game's Quest Tracker
     TrackerAuto.lua    Open Tracker in Dungeons (Hide at Max Level) and Show Outside Dungeons
     MapView.lua        a dungeon's map drawn into a frame: art, boss and quest pins, entrance, stairs, floor switch (J.DungeonMap)
@@ -1220,6 +1220,11 @@ in the pull request it opens.
   wider than its column.
   After a `/reload` its auto-open runs inside that loading screen's `PLAYER_ENTERING_WORLD`, too
   late to hear it, so it also looks where you are as it is switched on.
+- Group Quests by Zone puts each quest under the zone where it is picked up (`Q.StartZone`): the
+  name of the quest's start map, else its where text up to the first comma or dash, else the
+  dungeon's own name. Zones come in the order of their best-ranked quest, so the list keeps its
+  ranking within and across zones, and quest numbers run on across headings. A closed heading stays
+  closed until `/reload` only, so the tracker never opens with quests out of sight.
 - `/nf mapcheck` asks the client for each floor's first tile: `SetTexture` answers true either
   way, but a file the client holds has a file ID (measured 2 Oct 2026). Art paths ignore case,
   so only other spellings are tried.
