@@ -109,7 +109,7 @@ NaowhForever_QoL/
     QuestLinks.lua      Quest Levels in Chat, the level on quest links said in chat
     QuestItems.lua      Quest Item Info, the quests an item is for on its tooltip, learned from your quest log
     LeftoverQuests.lua  Leftover Quest Items: quest items whose every known quest is handed in, deleted one stack a click
-    FinderRoles.lua     Group Finder Roles, the role buttons on the Group Finder
+    FinderRoles.lua     Group Finder Roles, the Groups and Players tabs and role buttons on the Group Finder
     TalentPoints.lua    the unspent talent points reminder
     LegacyPoints.lua    the optional unspent Legacy points reminder
     ClickCasting.lua    Click Casting Button, under the spellbook
@@ -913,23 +913,44 @@ NaowhForever_QoL/
   the game has drawn secret text or icons in it, which can outlast the data's own secrecy. Each
   is checked with `issecretvalue` before it is compared, used as a key or measured; a secret one
   is skipped, and a row or tooltip whose zone or size is secret shows none.
-- Group Finder Roles never writes the Group Finder's results or calls its refresh: its list, totals,
-  selection and right-click menu stay Blizzard's own, untainted. It hooks
-  `LFGBrowseSearchEntry_Update` (after `Blizzard_GroupFinder_VanillaStyle` loads) and hides a row
-  that does not match, so a hidden row keeps its place and the list can show gaps. It hides rather
-  than fades because the Group Finder module's row hook sets the same rows' alpha on every redraw
-  for its own dimming, which brought faded rows back. A row Blizzard hid itself because its result
-  is gone is never shown again when the picks change. Blizzard's sort puts solo players by tank,
-  healer, then damage and groups with room for your own roles first, so matches mostly sit
-  together at the top. A pick change repaints
-  the rows on screen. A solo lister's roles are the `lfgRoles` they signed up with; a group has
-  only each member's assigned role, which says nothing about who you can invite, so the player
-  buttons match solo listers only. The Groups need buttons read `GetSearchResultMemberCounts`'
-  `*_REMAINING` counts, the open spots Blizzard's own sort uses, and match groups only. Your own
-  listing always stays. When every listing is hidden, a line where the game's "No results" sits
-  says the picks did it. The search results are secret in chat messaging lockdown
-  (`SecretInChatMessagingLockdown`), so while `C_ChatInfo.InChatMessagingLockdown()` is true
-  nothing is filtered.
+- Group Finder Roles splits the Group Finder into a Groups and a Players tab, each with its own role
+  buttons, because the game's collapsible Groups and Players headers hid results when folded and a
+  single list mixed groups with players looking for one. The list is a tree (your listing, then each
+  header over its rows), so on each `UpdateResults`/`UpdateResultList` the rows for the open tab move
+  to the top level of its data provider and both headers are removed; if that insert fails the
+  headers stay and only rows are removed. Listings that do not match are removed from the data
+  provider rather than hidden: a hidden row keeps its place, and with most rows hidden the matches
+  ended up below a long run of blank rows, out of sight. This writes the Group Finder's data provider
+  and calls its `UpdateResults` from addon code, which the earlier version avoided to keep the list
+  untainted; a pick or tab change rebuilds the list that way. Your own listing shows on both tabs, and
+  delisted listings are removed (a row that delists while shown triggers one rebuild).
+- A solo lister's roles are the `lfgRoles` from `GetSearchResultLeaderInfo`, then the first player's
+  info, then the member counts: `GetSearchResultPlayerInfo(id, 1)` alone came back without roles for
+  solo listers, which hid every one of them. Any role they listed matches, so Healer + Damage shows
+  under both. Nothing readable shows the row.
+- Groups need counts the members a group already has against what it can hold: a 5-player activity
+  takes 1 tank, 1 healer and 3 damage, and Upper Blackrock Spire (map 229 or its name) and other
+  10-player activities 2, 2 and 6. Forever's `*_REMAINING` counts still offered a tank spot to UBRS
+  groups that had 2 tanks. Other sizes use `*_REMAINING`.
+- Rows are compact: the game's row template is 72 px with name, dungeon and playstyle stacked and the
+  role counts centred on the right. An element extent calculator makes result rows 42 px, and each row
+  frame is set to that height too, since the view spaces rows by the extent but leaves frames at the
+  template's height, so a row's hover and selection wash and its mouse area spilled onto the next.
+  The playstyle sits on the name line and the counts on the dungeon line. On player rows the
+  playstyle starts where the "Roles:" word does; on group rows where the tank count's digits start
+  (the count's justification decides where its letters begin), so it lines up whatever the icons.
+  The counts block is placed with its own scale divided out, since Zones in Group Finder scales it.
+  A name gets the room left before the playstyle and after the level and icons the row really shows
+  (group rows show none of them), instead of the game's fixed cap. Zones in Group Finder measures
+  its zone text against the counts, so it is run again after they move (`ns.ChatZonesFinderRow`),
+  or the zone was cut short.
+- Hovering a listing makes the game refresh it, and the rebuild swaps row frames out from under the
+  mouse without OnLeave or OnEnter, so a hover wash stayed on a reused frame or blinked off the
+  hovered one. After any update, only the row the mouse is over shows its wash, at once and again on
+  the next frame.
+- The search results are secret in chat messaging lockdown (`SecretInChatMessagingLockdown`), so
+  while `C_ChatInfo.InChatMessagingLockdown()` is true the role picks filter nothing; the tabs still
+  split groups from players where the member count is readable.
 - A guildmate's zone may have changed since the last roster, so guild chat from one not fresh
   asks for the roster again (the game throttles that).
 - The Co-Tank Frame's debuffs go through Blizzard's aura container (`CustomAuraContainerTemplate`),
