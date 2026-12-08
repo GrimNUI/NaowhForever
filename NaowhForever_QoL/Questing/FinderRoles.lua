@@ -1,4 +1,4 @@
--- FinderRoles.lua: Group Finder Roles, Groups / Players tabs on the Group Finder with role buttons for groups that need a role and players of a role.
+-- FinderRoles.lua: Group Finder Roles, Groups / Players tabs on the Group Finder with role buttons for groups that need a role and players of a role, and class picks for players.
 local ns = _G.NaowhForever
 
 local S = ns.QoLSettings
@@ -18,6 +18,19 @@ local TEXT_NEEDS = ns.L("Groups need:")
 local TEXT_PLAYER_TIP = ns.L("Show players who signed up as %s.")
 local TEXT_NEED_TIP = ns.L("Show groups that still have room for a %s.")
 local TEXT_ALL_HIDDEN = ns.L("Your Group Finder Roles picks hide every listing.")
+local TEXT_CLASSES = ns.L("Classes")
+local TEXT_CLASSES_TIP = ns.L("Show or hide players of a class.")
+local TEXT_CLASS_TIP = ns.L("Click to show only %s, again to hide them, again to clear.")
+local CLASS_ICON_SIZE = 18
+local CLASS_PAD = 6
+local CLASS_DROP = 4
+local CROSS_SIZE = 16
+local CROSS = "X"
+local CLASS_OFF, CLASS_ONLY, CLASS_SKIP = 0, 1, 2
+local CLASS_STATES = 3
+local SKIP_RGB = { r = 0.9, g = 0.25, b = 0.2 }
+local CLASS_ATLAS = "groupfinder-icon-class-%s"
+local CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
 
 local TANK = { field = "tank", remaining = "TANK_REMAINING", atlas = "UI-LFG-RoleIcon-Tank-Micro-GroupFinder", name = "Tank" }
 local HEALER = { field = "healer", remaining = "HEALER_REMAINING", atlas = "UI-LFG-RoleIcon-Healer-Micro-GroupFinder", name = "Healer" }
@@ -39,6 +52,11 @@ local NEEDS = {
 local pickKeys = {}
 for _, pick in ipairs(PLAYERS) do pickKeys[pick.key] = true end
 for _, pick in ipairs(NEEDS) do pickKeys[pick.key] = true end
+
+local function ClassKey(class)
+    return "finderClass" .. class
+end
+for _, class in ipairs(CLASSES) do pickKeys[ClassKey(class)] = true end
 
 local finder, row
 local events = CreateFrame("Frame")
@@ -143,6 +161,37 @@ local function GroupWanted(resultID, info)
     return false
 end
 
+local function SoloClass(resultID)
+    local sources = {
+        C_LFGList.GetSearchResultLeaderInfo and C_LFGList.GetSearchResultLeaderInfo(resultID),
+        C_LFGList.GetSearchResultPlayerInfo(resultID, 1),
+    }
+    for i = 1, 2 do
+        local player = Readable(sources[i])
+        local class = player and Plain(player.classFilename)
+        if type(class) == "string" and class ~= "" then return class end
+    end
+end
+
+local function ClassState(class)
+    return S.Get(ClassKey(class)) or CLASS_OFF
+end
+
+local function AnyClassOnly()
+    for _, class in ipairs(CLASSES) do
+        if ClassState(class) == CLASS_ONLY then return true end
+    end
+    return false
+end
+
+local function ClassWanted(resultID)
+    local class = SoloClass(resultID)
+    if not class then return true end
+    local state = ClassState(class)
+    if state == CLASS_SKIP then return false end
+    return state == CLASS_ONLY or not AnyClassOnly()
+end
+
 local GROUPS, SOLO = "groups", "players"
 local TABS = {
     { key = GROUPS, label = "Groups", tip = ns.L("Groups you can join.") },
@@ -168,54 +217,61 @@ local function Visible(resultID)
     if solo == nil then return true end
     if solo ~= (tab == SOLO) then return false end
     if C_ChatInfo.InChatMessagingLockdown() then return true end
-    if solo then return not AnyPicked(PLAYERS) or PlayerWanted(resultID) end
+    if solo then return ClassWanted(resultID) and (not AnyPicked(PLAYERS) or PlayerWanted(resultID)) end
     return not AnyPicked(NEEDS) or GroupWanted(resultID, info)
 end
 
-local function ResultOf(node)
-    local data = node.GetData and node:GetData()
-    return type(data) == "table" and data.resultID or nil
+local built = {}
+local builtRoot
+
+local function Stash(root)
+    if root == builtRoot then return end
+    builtRoot = root
+    wipe(built)
+    for _, node in ipairs(root:GetNodes()) do
+        local entry = { data = node:GetData(), children = {} }
+        for _, child in ipairs(node:GetNodes()) do entry.children[#entry.children + 1] = child:GetData() end
+        built[#built + 1] = entry
+    end
 end
 
-local pruning = false
+local function Wanted(data)
+    return type(data) == "table" and data.resultID and Visible(data.resultID)
+end
 
-local function Prune()
-    if pruning or not finder or not On() then return end
+local rebuilding = false
+
+local function Rebuild()
+    if rebuilding or not finder then return end
     local provider = finder.ScrollBox:GetDataProvider()
     local root = provider and provider.GetRootNode and provider:GetRootNode()
-    if not (root and root.GetNodes and provider.Insert and provider.Remove) then return end
-    pruning = true
-    if provider.UncollapseAll then provider:UncollapseAll() end
-    local drop, headers, keep = {}, {}, {}
-    for _, node in ipairs(root:GetNodes()) do
-        local id = ResultOf(node)
-        if id then
-            if not Visible(id) then drop[#drop + 1] = node end
-        else
-            headers[#headers + 1] = node
-            for _, child in ipairs(node:GetNodes()) do
-                local childID = ResultOf(child)
-                if childID and Visible(childID) then keep[#keep + 1] = child:GetData() end
+    if not (root and root == builtRoot and provider.Insert and provider.Remove) then return end
+    rebuilding = true
+    local nodes = root:GetNodes()
+    for i = #nodes, 1, -1 do provider:Remove(nodes[i]) end
+    local on = On()
+    for _, entry in ipairs(built) do
+        if entry.data.resultID then
+            if not on or Wanted(entry.data) then provider:Insert(entry.data) end
+        elseif on then
+            for _, data in ipairs(entry.children) do
+                if Wanted(data) then provider:Insert(data) end
             end
+        else
+            local header = provider:Insert(entry.data)
+            for _, data in ipairs(entry.children) do header:Insert(data) end
         end
     end
-    for i = #drop, 1, -1 do provider:Remove(drop[i]) end
-    if #headers > 0 then
-        local moved = pcall(function()
-            for _, data in ipairs(keep) do provider:Insert(data) end
-        end)
-        if moved then
-            for i = #headers, 1, -1 do provider:Remove(headers[i]) end
-        else
-            for _, header in ipairs(headers) do
-                for _, child in ipairs(header:GetNodes()) do
-                    local childID = ResultOf(child)
-                    if childID and not Visible(childID) then provider:Remove(child) end
-                end
-            end
-        end
-    end
-    pruning = false
+    rebuilding = false
+end
+
+local function Prune()
+    if not finder then return end
+    local provider = finder.ScrollBox:GetDataProvider()
+    local root = provider and provider.GetRootNode and provider:GetRootNode()
+    if not (root and root.GetNodes) then return end
+    Stash(root)
+    if On() then Rebuild() end
 end
 
 local COMPACT_H = 42
@@ -445,8 +501,30 @@ local function Paint(button)
     button.icon:SetAlpha(picked and 1 or OFF_ALPHA)
 end
 
+local function PaintEdge(button, color, lit)
+    button.edge:SetColor(color.r, color.g, color.b, 1)
+    button.icon:SetDesaturated(not lit)
+end
+
+local function PaintClasses()
+    local any = false
+    for _, button in ipairs(row.classes.buttons) do
+        local state = ClassState(button.class)
+        any = any or state ~= CLASS_OFF
+        local edge = state == CLASS_ONLY and ns.THEME.accent or state == CLASS_SKIP and SKIP_RGB or ns.THEME.line
+        PaintEdge(button, edge, state == CLASS_ONLY)
+        button.icon:SetAlpha(state == CLASS_OFF and OFF_ALPHA or 1)
+        button.cross:SetShown(state == CLASS_SKIP)
+    end
+    local toggle = row.classToggle
+    PaintEdge(toggle, any and ns.THEME.accent or ns.THEME.line, any)
+    toggle.icon:SetAlpha(any and 1 or OFF_ALPHA)
+end
+
 local function PaintRow()
     for _, button in ipairs(row.buttons) do Paint(button) end
+    PaintClasses()
+    if tab ~= SOLO then row.classes:Hide() end
     for _, part in ipairs(PLAYERS.parts) do part:SetShown(tab == SOLO) end
     for _, part in ipairs(NEEDS.parts) do part:SetShown(tab == GROUPS) end
     Parts.PaintTabs(row.tabs, tab)
@@ -456,7 +534,10 @@ local function Refresh()
     PaintRow()
     SetCompact(On())
     if not finder:IsShown() or finder.searching then return end
-    finder:UpdateResults()
+    Rebuild()
+    UpdateHint()
+    CompactAll()
+    if On() then QueueSweep() end
 end
 
 function QueueRebuild()
@@ -484,6 +565,14 @@ end
 
 local function OnClick(button)
     S.Set(button.pick.key, not S.Get(button.pick.key))
+end
+
+local function OnClassClick(button)
+    S.Set(ClassKey(button.class), (ClassState(button.class) + 1) % CLASS_STATES)
+end
+
+local function ToggleClasses()
+    row.classes:SetShown(not row.classes:IsShown())
 end
 
 local function PickTab(key)
@@ -519,6 +608,51 @@ local function AddSet(set, after, gap)
     return label:GetStringWidth() + LABEL_GAP + #set * BUTTON_SIZE + (#set - 1) * BUTTON_GAP
 end
 
+local function IconButton(parent, size)
+    local button = CreateFrame("Button", nil, parent)
+    button:SetSize(BUTTON_SIZE, BUTTON_SIZE)
+    button:RegisterForClicks("LeftButtonUp")
+    button.edge = ns.Border(button)
+    button.icon = button:CreateTexture(nil, "ARTWORK")
+    button.icon:SetSize(size, size)
+    button.icon:SetPoint("CENTER")
+    Parts.Press(button)
+    return button
+end
+
+local function AddClasses(after)
+    local toggle = IconButton(row, CLASS_ICON_SIZE)
+    toggle:SetPoint("LEFT", after, "RIGHT", BUTTON_GAP, 0)
+    local _, own = UnitClass("player")
+    toggle.icon:SetAtlas(CLASS_ATLAS:format((own or CLASSES[1]):lower()))
+    toggle:SetScript("OnClick", ToggleClasses)
+    ns.Tooltip(toggle, TEXT_CLASSES, TEXT_CLASSES_TIP)
+    PLAYERS.parts[#PLAYERS.parts + 1] = toggle
+    local popup = CreateFrame("Frame", nil, row)
+    popup:SetFrameStrata("DIALOG")
+    popup:SetSize(CLASS_PAD * 2 + #CLASSES * BUTTON_SIZE + (#CLASSES - 1) * BUTTON_GAP, BUTTON_SIZE + CLASS_PAD * 2)
+    popup:SetPoint("TOPRIGHT", toggle, "BOTTOMRIGHT", 0, -CLASS_DROP)
+    ns.Solid(popup, "BACKGROUND", ns.THEME.panel, 1):SetAllPoints()
+    ns.Border(popup)
+    popup.buttons = {}
+    for i, class in ipairs(CLASSES) do
+        local button = IconButton(popup, CLASS_ICON_SIZE)
+        button:SetPoint("LEFT", popup, "LEFT", CLASS_PAD + (i - 1) * (BUTTON_SIZE + BUTTON_GAP), 0)
+        button.icon:SetAtlas(CLASS_ATLAS:format(class:lower()))
+        button.cross = ns.Font(button, CROSS_SIZE, "OUTLINE", SKIP_RGB)
+        button.cross:SetPoint("CENTER")
+        button.cross:SetText(CROSS)
+        button.class = class
+        button:SetScript("OnClick", OnClassClick)
+        local name = LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[class] or class
+        ns.Tooltip(button, name, TEXT_CLASS_TIP:format(name))
+        popup.buttons[i] = button
+    end
+    popup:Hide()
+    row.classToggle, row.classes = toggle, popup
+    return BUTTON_GAP + BUTTON_SIZE
+end
+
 local function MakeRow()
     row = CreateFrame("Frame", nil, finder)
     row:SetHeight(math.max(BUTTON_SIZE, St.TAB_H or BUTTON_SIZE))
@@ -530,6 +664,7 @@ local function MakeRow()
     Parts.SetTabs(row.tabs, TABS)
     row.tabs:SetPoint("LEFT")
     local players = AddSet(PLAYERS, row.tabs, SET_GAP)
+    players = players + AddClasses(PLAYERS.parts[#PLAYERS.parts])
     local needs = AddSet(NEEDS, row.tabs, SET_GAP)
     row:SetWidth(TAB_W + SET_GAP + math.max(players, needs))
     row.hint = ns.Font(row, St.TEXT_SIZE, nil, ns.THEME.muted)
@@ -548,6 +683,7 @@ local function HookFinder()
     if finder.UpdateResultList then hooksecurefunc(finder, "UpdateResultList", AfterListUpdate) end
     if _G.LFGBrowseSearchEntry_Update then hooksecurefunc("LFGBrowseSearchEntry_Update", CompactRow) end
     MakeRow()
+    finder:HookScript("OnHide", function() row.classes:Hide() end)
 end
 
 local function OnEvent()
@@ -595,5 +731,5 @@ boot:SetScript("OnEvent", Apply)
 
 ns.Shared.Settings.Page("QoL/Questing & Group", S):Card({
     id = "finderRoles", name = "Group Finder Roles", order = 45, switch = "finderRoles", switchWhy = ns.GamepadWhy,
-    help = "Groups and Players tabs on the Group Finder, with role buttons to show only who you want.",
+    help = "Groups and Players tabs on the Group Finder, with role and class buttons to show only who you want.",
 })

@@ -109,7 +109,7 @@ NaowhForever_QoL/
     QuestLinks.lua      Quest Levels in Chat, the level on quest links said in chat
     QuestItems.lua      Quest Item Info, the quests an item is for on its tooltip, learned from your quest log
     LeftoverQuests.lua  Leftover Quest Items: quest items whose every known quest is handed in, deleted one stack a click
-    FinderRoles.lua     Group Finder Roles, the Groups and Players tabs and role buttons on the Group Finder
+    FinderRoles.lua     Group Finder Roles, the Groups and Players tabs, role buttons and class picks on the Group Finder
     TalentPoints.lua    the unspent talent points reminder
     LegacyPoints.lua    the optional unspent Legacy points reminder
     ClickCasting.lua    Click Casting Button, under the spellbook
@@ -916,14 +916,21 @@ NaowhForever_QoL/
 - Group Finder Roles splits the Group Finder into a Groups and a Players tab, each with its own role
   buttons, because the game's collapsible Groups and Players headers hid results when folded and a
   single list mixed groups with players looking for one. The list is a tree (your listing, then each
-  header over its rows), so on each `UpdateResults`/`UpdateResultList` the rows for the open tab move
-  to the top level of its data provider and both headers are removed; if that insert fails the
-  headers stay and only rows are removed. Listings that do not match are removed from the data
-  provider rather than hidden: a hidden row keeps its place, and with most rows hidden the matches
-  ended up below a long run of blank rows, out of sight. This writes the Group Finder's data provider
-  and calls its `UpdateResults` from addon code, which the earlier version avoided to keep the list
-  untainted; a pick or tab change rebuilds the list that way. Your own listing shows on both tabs, and
-  delisted listings are removed (a row that delists while shown triggers one rebuild).
+  header over its rows). After each `UpdateResults`/`UpdateResultList` the tree the game built is
+  remembered (each node's data, which is the game's own table), then the top level is emptied and
+  the open tab's matching rows are inserted back flat, with no headers. Listings that do not match
+  are left out rather than hidden: a hidden row keeps its place, and with most rows hidden the
+  matches ended up below a long run of blank rows, out of sight. A pick or tab change, or a row that
+  delists while shown, rebuilds from the remembered tree; switching off puts the headers back. The
+  Group Finder's own `UpdateResults` is never called from addon code: an earlier build did, and what
+  it wrote was then tainted, so listing a group made the game block the Group Finder's
+  `C_LFGList.Search` (ADDON_ACTION_BLOCKED). Your own listing shows on both tabs, and delisted
+  listings are left out.
+- Class picks are on the Players tab only, behind a button after the role buttons that opens the nine
+  classes: there is no room for a second row under the tabs without moving the game's list, which
+  would be another write to its frames. A click cycles a class through show only, hide and off; a
+  player must match the class picks and the role picks, and one whose class (`classFilename` from
+  the leader info, then the first player's info) is not readable shows.
 - A solo lister's roles are the `lfgRoles` from `GetSearchResultLeaderInfo`, then the first player's
   info, then the member counts: `GetSearchResultPlayerInfo(id, 1)` alone came back without roles for
   solo listers, which hid every one of them. Any role they listed matches, so Healer + Damage shows

@@ -3,7 +3,9 @@
 -- rows move out from under the game's headers, the headers go, and listings that miss the role picks
 -- or are delisted leave the list. Players match any role they signed up with; groups are counted
 -- against what their size holds (UBRS: 2 tanks). Result rows are compact and only the row under the
--- mouse keeps its hover wash. In chat messaging lockdown the picks filter nothing.
+-- mouse keeps its hover wash. On the Players tab each class can be shown only or hidden. In chat
+-- messaging lockdown the picks filter nothing. The add-on never calls the Group Finder's own refresh:
+-- whatever that writes from add-on code is tainted, and the game then blocks the Group Finder's search.
 local NOTHING = function() end
 local frames = {}
 local lockdown = false
@@ -48,14 +50,16 @@ local function Frame()
     function f:CreateTexture() return Region() end
     function f:GetRegions() end
     function f:GetChildren() end
+    function f:SetFrameStrata() end
+    function f:HookScript(name, fn) self.hooked = self.hooked or {} self.hooked[name] = fn end
     frames[#frames + 1] = f
     return f
 end
 
 local listings = {
     [1] = { hasSelf = true, numMembers = 1, roles = { tank = true } },
-    [2] = { numMembers = 1, roles = { healer = true, dps = true } },
-    [3] = { numMembers = 1, roles = { dps = true } },
+    [2] = { numMembers = 1, roles = { healer = true, dps = true }, class = "PRIEST" },
+    [3] = { numMembers = 1, roles = { dps = true }, class = "MAGE" },
     [4] = { numMembers = 9, act = 1, counts = { TANK = 2, HEALER = 1, DAMAGER = 6, TANK_REMAINING = 1 } },
     [5] = { numMembers = 9, act = 1, counts = { TANK = 1, HEALER = 2, DAMAGER = 6, HEALER_REMAINING = 1 } },
     [6] = { numMembers = 3, act = 2, counts = { TANK = 0, HEALER = 0, DAMAGER = 3 } },
@@ -70,6 +74,7 @@ local function Node(data, parent)
     local n = { data = data, nodes = {}, parent = parent }
     function n:GetData() return self.data end
     function n:GetNodes() return self.nodes end
+    function n:Insert(d) return Node(d, self) end
     if parent then parent.nodes[#parent.nodes + 1] = n end
     return n
 end
@@ -117,12 +122,15 @@ finder.ScrollBox = {
     EnumerateFrames = function() return ipairs(rowFrames) end,
     IsMouseOver = function() return true end,
 }
+local fromGame = false
 function finder.UpdateResults()
+    assert(fromGame, "the add-on called the Group Finder's refresh")
     blizzardRefreshes = blizzardRefreshes + 1
     BuildTree()
     for _, fn in ipairs(resultHooks) do fn(finder) end
 end
 function finder.UpdateResultList()
+    assert(fromGame, "the add-on called the Group Finder's list refresh")
     BuildTree()
     for _, fn in ipairs(listHooks) do fn(finder) end
 end
@@ -143,6 +151,7 @@ local ns = { GamepadStandDown = function() return false end,
     THEME = { muted = {}, accent = { r = 1, g = 1, b = 1 }, line = { r = 0, g = 0, b = 0 } },
     L = function(key, ...) if select("#", ...) > 0 then return key:format(...) end return key end,
     Font = function() return Region() end,
+    Solid = function() return Region() end,
     Border = function() return { SetColor = NOTHING } end,
     Tooltip = function(frame, title, body) tips[#tips + 1] = { frame = frame, title = title, body = body } end,
     Shared = {
@@ -164,6 +173,7 @@ function ns.OnApply(fn) local was = ns.Apply ns.Apply = function(...) was(...) f
 local env = setmetatable({
     NaowhForever = ns,
     CreateFrame = Frame,
+    UnitClass = function() return "Warrior", "WARRIOR" end,
     issecretvalue = function() return false end,
     issecrettable = function() return false end,
     C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end },
@@ -174,7 +184,7 @@ local env = setmetatable({
             return l and { numMembers = l.numMembers, hasSelf = l.hasSelf, isDelisted = l.isDelisted,
                 activityIDs = { l.act or 1 } }
         end,
-        GetSearchResultLeaderInfo = function(id) return { lfgRoles = listings[id].roles } end,
+        GetSearchResultLeaderInfo = function(id) return { lfgRoles = listings[id].roles, classFilename = listings[id].class } end,
         GetSearchResultPlayerInfo = function() return nil end,
         GetSearchResultMemberCounts = function(id) return listings[id].counts or {} end,
         GetActivityInfoTable = function(act) return activities[act] end,
@@ -190,6 +200,12 @@ local env = setmetatable({
     end,
 }, { __index = _G })
 env._G = env
+env.wipe = function(t) for k in pairs(t) do t[k] = nil end return t end
+local function Game(name)
+    fromGame = true
+    finder[name](finder)
+    fromGame = false
+end
 local chunk = assert(loadfile("NaowhForever_QoL/Questing/FinderRoles.lua"))
 local first = #frames
 setfenv(chunk, env)
@@ -242,14 +258,13 @@ Case("the Group Finder loads: hooks results, the list and rows; tabs open on Gro
     events.scripts.OnEvent(events, "ADDON_LOADED")
     assert(not events.events.ADDON_LOADED)
     assert(#rowHooks == 1 and #resultHooks == 1 and #listHooks == 1)
-    assert(#tips == 6 and tips[1].title == "Tank" and tips[1].body == "Show players who signed up as Tank.")
+    assert(#tips == 16 and tips[1].title == "Tank" and tips[1].body == "Show players who signed up as Tank.")
     assert(tabBar and #tabBar.items == 2 and tabBar.shownTab == "groups")
 end)
 
 Case("Groups tab: headers go, groups move up, players and delisted groups leave", function()
-    finder:UpdateResults()
+    Game("UpdateResults")
     assert(Shown() == "1 4 5 6", "got " .. Shown())
-    assert(provider.opened, "headers are opened before they go")
 end)
 
 Case("Groups need Tank: UBRS holds 2 tanks, a 5-player dungeon 1", function()
@@ -281,21 +296,63 @@ Case("a player listed as Healer and Damage shows under both, not under Tank", fu
     assert(Shown() == "1", "got " .. Shown())
 end)
 
+local function ClassButton(class)
+    local classes
+    for _, f in ipairs(frames) do
+        if f.buttons and f.classes then classes = f.classes end
+    end
+    for _, button in ipairs(classes.buttons) do
+        if button.class == class then return button, classes end
+    end
+end
+
+Case("classes: one click shows only that class, the next hides it, the next clears it", function()
+    S.Set("finderRolesTank", false)
+    local mage, popup = ClassButton("MAGE")
+    assert(#popup.buttons == 9 and #tips == 16, "9 class buttons and a Classes button, each with a tooltip")
+    mage.scripts.OnClick(mage)
+    assert(Shown() == "1 3", "got " .. Shown())
+    mage.scripts.OnClick(mage)
+    assert(Shown() == "1 2", "got " .. Shown())
+    assert(mage.cross.shown, "a hidden class is crossed out")
+    mage.scripts.OnClick(mage)
+    assert(Shown() == "1 2 3", "got " .. Shown())
+end)
+
+Case("classes and roles both have to match; a player of unknown class stays", function()
+    S.Set("finderClassPRIEST", 1)
+    S.Set("finderRolesDps", true)
+    assert(Shown() == "1 2", "got " .. Shown())
+    listings[3].class = nil
+    Game("UpdateResults")
+    assert(Shown() == "1 2 3", "got " .. Shown())
+    listings[3].class = "MAGE"
+    S.Set("finderRolesDps", false)
+    S.Set("finderClassPRIEST", 0)
+    S.Set("finderRolesTank", true)
+end)
+
 Case("every listing filtered: the hint says the picks did it", function()
     listings[1].hasSelf, listings[1].roles = false, { dps = true }
-    finder:UpdateResults()
+    Game("UpdateResults")
     local hint
     for _, f in ipairs(frames) do
-        if f.buttons then hint = f.hint end
+        if f.buttons and f.hint then hint = f.hint end
     end
     assert(hint and hint.shown and hint.text == "Your Group Finder Roles picks hide every listing.")
     listings[1].hasSelf, listings[1].roles = true, { tank = true }
     S.Set("finderRolesTank", false)
+    local _, popup = ClassButton("MAGE")
+    popup:Show()
     tabBar.onPick("groups")
+    assert(not popup.shown, "the class picker closes on the Groups tab")
+    S.Set("finderClassMAGE", 1)
+    assert(Shown() == "1 4 5 6", "class picks leave groups alone")
+    S.Set("finderClassMAGE", 0)
 end)
 
 Case("a redraw of the list alone is filtered too", function()
-    finder:UpdateResultList()
+    Game("UpdateResultList")
     assert(Shown() == "1 4 5 6", "got " .. Shown())
 end)
 
@@ -314,38 +371,41 @@ end)
 
 Case("after a redraw only the row under the mouse keeps its hover wash", function()
     rowFrames = { Row(4, false), Row(5, true) }
-    finder:UpdateResultList()
+    Game("UpdateResultList")
     RunTimers()
     assert(not rowFrames[1].Highlight.shown, "a stale wash goes")
     assert(rowFrames[2].Highlight.shown, "the hovered row keeps its wash")
     rowFrames = {}
 end)
 
-Case("a row that delists while shown rebuilds the list once", function()
+Case("a group that delists while shown leaves the list without the game's refresh", function()
     RunTimers()
     local before = blizzardRefreshes
-    local entry = Row(7, false)
-    for _, fn in ipairs(rowHooks) do fn(entry) end
+    listings[5].isDelisted = true
+    local entry = Row(5, false)
     for _, fn in ipairs(rowHooks) do fn(entry) end
     RunTimers()
-    assert(blizzardRefreshes == before + 1)
+    assert(Shown() == "1 4 6", "got " .. Shown())
+    assert(blizzardRefreshes == before)
+    listings[5].isDelisted = nil
+    Game("UpdateResults")
 end)
 
 Case("chat messaging lockdown: the picks filter nothing", function()
     S.Set("finderNeedTank", true)
     lockdown = true
-    finder:UpdateResults()
+    Game("UpdateResults")
     assert(Shown() == "1 4 5 6", "got " .. Shown())
     lockdown = false
-    finder:UpdateResults()
+    Game("UpdateResults")
     assert(Shown() == "1 5 6", "filters again once lockdown ends")
     S.Set("finderNeedTank", false)
 end)
 
 Case("switched off: the list is left as the game builds it, events dropped", function()
     S.Set("finderRoles", false)
-    finder:UpdateResults()
-    assert(Shown() == "1 Groups Players", "got " .. Shown())
+    assert(Shown() == "1 Groups Players", "the game's headers come back, got " .. Shown())
+    assert(#root.nodes[2].nodes == 4 and #root.nodes[3].nodes == 2, "with every listing under them")
     assert(view.calc == nil, "the extent calculator is removed")
     assert(next(events.events) == nil)
     for _, fn in ipairs(applyHooks) do fn() end
