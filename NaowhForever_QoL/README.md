@@ -921,7 +921,9 @@ NaowhForever_QoL/
   the open tab's matching rows are inserted back flat, with no headers. Listings that do not match
   are left out rather than hidden: a hidden row keeps its place, and with most rows hidden the
   matches ended up below a long run of blank rows, out of sight. A pick or tab change, or a row that
-  delists while shown, rebuilds from the remembered tree; switching off puts the headers back. The
+  delists while shown, rebuilds from the remembered tree; switching off puts the headers back. Each
+  insert or remove lays the whole list out again at once, so the view's data callbacks are detached for
+  the rebuild and the list is invalidated once at the end. The
   Group Finder's own `UpdateResults` is never called from addon code: an earlier build did, and what
   it wrote was then tainted, so listing a group made the game block the Group Finder's
   `C_LFGList.Search` (ADDON_ACTION_BLOCKED). Your own listing shows on both tabs, and delisted
@@ -936,9 +938,10 @@ NaowhForever_QoL/
   solo listers, which hid every one of them. Any role they listed matches, so Healer + Damage shows
   under both. Nothing readable shows the row.
 - Groups need counts the members a group already has against what it can hold: a 5-player activity
-  takes 1 tank, 1 healer and 3 damage, and Upper Blackrock Spire (map 229 or its name) and other
-  10-player activities 2, 2 and 6. Forever's `*_REMAINING` counts still offered a tank spot to UBRS
-  groups that had 2 tanks. Other sizes use `*_REMAINING`.
+  takes 1 tank, 1 healer and 3 damage, and a 10-player one (Upper Blackrock Spire) 2, 2 and 6, by the
+  activity's `maxNumPlayers`. Forever's `*_REMAINING` counts still offered a tank spot to UBRS groups
+  that had 2 tanks. Not the map: Lower and Upper Blackrock Spire share map 229. Other sizes use
+  `*_REMAINING`.
 - Rows are compact: the game's row template is 72 px with name, dungeon and playstyle stacked and the
   role counts centred on the right. An element extent calculator makes result rows 42 px, and each row
   frame is set to that height too, since the view spaces rows by the extent but leaves frames at the

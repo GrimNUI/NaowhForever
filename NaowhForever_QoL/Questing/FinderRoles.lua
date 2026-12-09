@@ -120,8 +120,6 @@ local FIVE_PLAYERS, TEN_PLAYERS = 5, 10
 local FIVE = { TANK = 1, HEALER = 1, DAMAGER = 3 }
 local TEN = { TANK = 2, HEALER = 2, DAMAGER = 6 }
 local COUNT_OF = { TANK_REMAINING = "TANK", HEALER_REMAINING = "HEALER", DAMAGER_REMAINING = "DAMAGER" }
-local UBRS_NAME = "upper blackrock"
-local UBRS_MAP = 229
 
 local function Plain(v)
     if v == nil or issecretvalue(v) then return nil end
@@ -132,12 +130,7 @@ local function Caps(info)
     local acts = Plain(info.activityIDs)
     local act = type(acts) == "table" and Plain(acts[1])
     local a = act and Readable(C_LFGList.GetActivityInfoTable(act))
-    if not a then return nil end
-    local name = Plain(a.fullName)
-    if Plain(a.mapID) == UBRS_MAP or (type(name) == "string" and name:lower():find(UBRS_NAME, 1, true)) then
-        return TEN
-    end
-    local size = Plain(a.maxNumPlayers)
+    local size = a and Plain(a.maxNumPlayers)
     if size == FIVE_PLAYERS then return FIVE end
     if size == TEN_PLAYERS then return TEN end
 end
@@ -247,6 +240,8 @@ local function Rebuild()
     local root = provider and provider.GetRootNode and provider:GetRootNode()
     if not (root and root == builtRoot and provider.Insert and provider.Remove) then return end
     rebuilding = true
+    local view = finder.ScrollBox:GetView()
+    view:DetachDataProviderCallbacks()
     local nodes = root:GetNodes()
     for i = #nodes, 1, -1 do provider:Remove(nodes[i]) end
     local on = On()
@@ -262,6 +257,8 @@ local function Rebuild()
             for _, data in ipairs(entry.children) do header:Insert(data) end
         end
     end
+    view:AttachDataProviderCallbacks()
+    provider:Invalidate()
     rebuilding = false
 end
 

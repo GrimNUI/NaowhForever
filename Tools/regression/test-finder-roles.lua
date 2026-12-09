@@ -62,19 +62,30 @@ local listings = {
     [3] = { numMembers = 1, roles = { dps = true }, class = "MAGE" },
     [4] = { numMembers = 9, act = 1, counts = { TANK = 2, HEALER = 1, DAMAGER = 6, TANK_REMAINING = 1 } },
     [5] = { numMembers = 9, act = 1, counts = { TANK = 1, HEALER = 2, DAMAGER = 6, HEALER_REMAINING = 1 } },
-    [6] = { numMembers = 3, act = 2, counts = { TANK = 0, HEALER = 0, DAMAGER = 3 } },
+    [6] = { numMembers = 3, act = 3, counts = { TANK = 1, HEALER = 0, DAMAGER = 2 } },
     [7] = { numMembers = 2, act = 2, isDelisted = true, counts = { TANK = 0, HEALER = 0, DAMAGER = 2 } },
 }
 local activities = {
     [1] = { fullName = "Upper Blackrock Spire", maxNumPlayers = 10, mapID = 229 },
     [2] = { fullName = "Scholomance", maxNumPlayers = 5, mapID = 289 },
+    [3] = { fullName = "Lower Blackrock Spire", maxNumPlayers = 5, mapID = 229 },
 }
+
+local view = { attached = true }
+local layouts = 0
+
+local function Changed()
+    if view.attached then layouts = layouts + 1 end
+end
 
 local function Node(data, parent)
     local n = { data = data, nodes = {}, parent = parent }
     function n:GetData() return self.data end
     function n:GetNodes() return self.nodes end
-    function n:Insert(d) return Node(d, self) end
+    function n:Insert(d)
+        Changed()
+        return Node(d, self)
+    end
     if parent then parent.nodes[#parent.nodes + 1] = n end
     return n
 end
@@ -83,8 +94,13 @@ local root
 local provider = {}
 function provider:GetRootNode() return root end
 function provider:UncollapseAll() self.opened = true end
-function provider:Insert(data) return Node(data, root) end
+function provider:Insert(data)
+    Changed()
+    return Node(data, root)
+end
+function provider:Invalidate() Changed() end
 function provider:Remove(node)
+    Changed()
     local list = node.parent.nodes
     for i, n in ipairs(list) do
         if n == node then table.remove(list, i) return end
@@ -106,7 +122,8 @@ local function Shown()
     return table.concat(ids, " ")
 end
 
-local view = {}
+function view:DetachDataProviderCallbacks() self.attached = false end
+function view:AttachDataProviderCallbacks() self.attached = true end
 function view:SetElementExtentCalculator(fn) self.calc = fn end
 function view:GetTemplateExtentFromElementData() return 30 end
 
@@ -263,13 +280,15 @@ Case("the Group Finder loads: hooks results, the list and rows; tabs open on Gro
 end)
 
 Case("Groups tab: headers go, groups move up, players and delisted groups leave", function()
+    layouts = 0
     Game("UpdateResults")
     assert(Shown() == "1 4 5 6", "got " .. Shown())
+    assert(layouts == 1, "a rebuild laid the list out " .. layouts .. " times")
 end)
 
-Case("Groups need Tank: UBRS holds 2 tanks, a 5-player dungeon 1", function()
+Case("Groups need Tank: UBRS holds 2 tanks, a 5-player dungeon 1, LBRS on the same map 1", function()
     S.Set("finderNeedTank", true)
-    assert(Shown() == "1 5 6", "got " .. Shown())
+    assert(Shown() == "1 5", "got " .. Shown())
     S.Set("finderNeedTank", false)
 end)
 
@@ -398,7 +417,7 @@ Case("chat messaging lockdown: the picks filter nothing", function()
     assert(Shown() == "1 4 5 6", "got " .. Shown())
     lockdown = false
     Game("UpdateResults")
-    assert(Shown() == "1 5 6", "filters again once lockdown ends")
+    assert(Shown() == "1 5", "filters again once lockdown ends")
     S.Set("finderNeedTank", false)
 end)
 
